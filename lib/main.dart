@@ -1,0 +1,75 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'routes.dart';
+import 'theme/app_theme.dart';
+import 'screens/login_screen.dart';
+import 'screens/dashboard_screen.dart';
+import 'screens/missions_screen.dart';
+import 'screens/marketplace_screen.dart';
+import 'screens/mission_detail_screen.dart';
+import 'screens/mission_execution_screen.dart'
+    show
+        MissionExecutionScreen,
+        VehicleInspectionScreen,
+        FieldPhotosScreen,
+        QualityControlScreen,
+        NotificationsScreen;
+import 'screens/backend_data_screens.dart'
+    show
+        PlanningScreen,
+        DispatchProposalsScreen,
+        FinancesScreen,
+        PayoutRequestScreen;
+import 'services/api_client.dart';
+
+void main() {
+  WidgetsFlutterBinding.ensureInitialized();
+  SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+  SystemChrome.setSystemUIOverlayStyle(AppTheme.systemUiOverlayStyle);
+  runApp(const RlAutoTechnicianApp());
+}
+
+class RlAutoTechnicianApp extends StatelessWidget {
+  const RlAutoTechnicianApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      title: 'ELT LAVE-AUTO',
+      debugShowCheckedModeBanner: false,
+      theme: AppTheme.lightTheme,
+      builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
+        value: AppTheme.systemUiOverlayStyle,
+        child: child ?? const SizedBox.shrink(),
+      ),
+      initialRoute: AppRoutes.login,
+      routes: {
+        AppRoutes.login: (_) => const LoginScreen(),
+        AppRoutes.dashboard: (_) => DashboardScreen(),
+        AppRoutes.missions: (_) => MissionsScreen(),
+        AppRoutes.marketplace: (_) => MarketplaceScreen(),
+        AppRoutes.missionDetail: (context) {
+          final missionId = ModalRoute.of(context)?.settings.arguments;
+          if (missionId is! String || missionId.isEmpty) {
+            return MissionDetailScreen();
+          }
+          return MissionDetailScreen(
+            missionId: missionId,
+            detailFuture: ApiClient.instance.getJson(
+              '/api/v1/technician/missions/${Uri.encodeComponent(missionId)}/',
+            ),
+          );
+        },
+        AppRoutes.missionProposal: (_) => DispatchProposalsScreen(),
+        AppRoutes.missionExecution: (_) => const MissionExecutionScreen(),
+        AppRoutes.vehicleInspection: (_) => const VehicleInspectionScreen(),
+        AppRoutes.fieldPhotos: (_) => const FieldPhotosScreen(),
+        AppRoutes.qualityControl: (_) => const QualityControlScreen(),
+        AppRoutes.planning: (_) => PlanningScreen(),
+        AppRoutes.finances: (_) => FinancesScreen(),
+        AppRoutes.payoutRequest: (_) => PayoutRequestScreen(),
+        AppRoutes.notifications: (_) => NotificationsScreen(),
+      },
+    );
+  }
+}
