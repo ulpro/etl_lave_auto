@@ -2185,6 +2185,7 @@ class _NotificationData {
     required this.detail,
     required this.time,
     required this.isRead,
+    this.actionHref = '',
   });
 
   factory _NotificationData.fromJson(Map<String, dynamic> json) {
@@ -2207,12 +2208,28 @@ class _NotificationData {
     final rawCategory =
         (stringField(['category', 'type', 'notification_type']) ?? '')
             .toLowerCase();
-    final category = rawCategory.contains('mission')
-        ? 'Missions'
-        : (rawCategory.contains('payment') ||
-                rawCategory.contains('payout') ||
-                rawCategory.contains('paiement'))
-            ? 'Paiements'
+    final actionHref =
+        (stringField(['actionHref', 'action_url', 'actionUrl']) ?? '')
+            .toLowerCase();
+    final detail =
+        stringField(['desc', 'message', 'body', 'description', 'detail']) ?? '';
+    final haystack =
+        '$rawCategory $actionHref ${title.toLowerCase()} ${detail.toLowerCase()}';
+    final category = (rawCategory.contains('payment') ||
+            rawCategory.contains('payout') ||
+            rawCategory.contains('paiement') ||
+            actionHref.contains('finance') ||
+            haystack.contains('paiement') ||
+            haystack.contains('retrait') ||
+            haystack.contains('pourboire') ||
+            haystack.contains('gain'))
+        ? 'Paiements'
+        : (rawCategory.contains('mission') ||
+                actionHref.contains('mission') ||
+                haystack.contains('mission') ||
+                haystack.contains('intervention') ||
+                haystack.contains('proposition'))
+            ? 'Missions'
             : 'Système';
     final rawTime =
         stringField(['createdAt', 'created_at', 'sentAt', 'sent_at', 'time']);
@@ -2227,13 +2244,16 @@ class _NotificationData {
           ? Icons.local_car_wash_outlined
           : category == 'Paiements'
               ? Icons.payments_outlined
-              : Icons.notifications_outlined,
+              : haystack.contains('document')
+                  ? Icons.folder_shared_outlined
+                  : Icons.notifications_outlined,
       title: title,
-      detail: stringField(['message', 'body', 'description', 'detail']) ?? '',
+      detail: detail,
       time: date == null
           ? (rawTime ?? '')
           : '${date.hour.toString().padLeft(2, '0')}:${date.minute.toString().padLeft(2, '0')}',
       isRead: readValue == true || readAt != null,
+      actionHref: actionHref,
     );
   }
 
@@ -2244,6 +2264,7 @@ class _NotificationData {
   final String detail;
   final String time;
   final bool isRead;
+  final String actionHref;
 
   _NotificationData copyWith({bool? isRead}) => _NotificationData(
         id: id,
@@ -2253,6 +2274,7 @@ class _NotificationData {
         detail: detail,
         time: time,
         isRead: isRead ?? this.isRead,
+        actionHref: actionHref,
       );
 }
 
@@ -2367,7 +2389,11 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
 
   void _openNotification(_NotificationData notification) {
     unawaited(_markRead(notification));
-    if (notification.category == 'Paiements') {
+    final text =
+        '${notification.actionHref} ${notification.title.toLowerCase()} ${notification.detail.toLowerCase()}';
+    if (text.contains('document')) {
+      Navigator.pushNamed(context, AppRoutes.documents);
+    } else if (notification.category == 'Paiements') {
       Navigator.pushNamed(context, AppRoutes.finances);
     } else if (notification.category == 'Missions') {
       Navigator.pushNamed(context, AppRoutes.missions);
@@ -2418,140 +2444,286 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         .where((notification) =>
             _filter == 'Toutes' || notification.category == _filter)
         .toList();
+    final unreadCount = _notifications.where((n) => !n.isRead).length;
+    final width = MediaQuery.sizeOf(context).width;
+
     return AppShell(
       activeSection: NavSection.notifications,
-      child: ListView(
-        padding: const EdgeInsets.all(20),
-        children: [
-          Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 820),
-              child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+      child: RefreshIndicator(
+        onRefresh: _loadNotifications,
+        child: ListView(
+          padding: EdgeInsets.symmetric(
+            horizontal: width >= 960 ? 32 : AppSpacing.pageMargin,
+            vertical: 24,
+          ),
+          children: [
+            Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 820),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          if (Navigator.canPop(context)) ...[
-                            const AppBackButton(),
-                            const SizedBox(width: 12),
-                          ],
-                          Expanded(
-                              child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                Text('Notifications',
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .headlineMedium),
-                                const Text('Restez informé de votre activité'),
-                              ])),
-                          TextButton(
-                            onPressed: _isMarkingAllRead ? null : _markAllRead,
-                            child: _isMarkingAllRead
-                                ? const SizedBox(
-                                    width: 18,
-                                    height: 18,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                    ),
-                                  )
-                                : const Text('Tout marquer comme lu'),
+                      children: [
+                        if (Navigator.canPop(context)) ...[
+                          const AppBackButton(),
+                          const SizedBox(width: 12),
+                        ],
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Notifications',
+                                style:
+                                    Theme.of(context).textTheme.headlineMedium,
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                'Restez informé de votre activité en temps réel',
+                                style: Theme.of(context).textTheme.bodySmall,
+                              ),
+                            ],
                           ),
-                        ]),
-                    const SizedBox(height: 12),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
                     SingleChildScrollView(
                       scrollDirection: Axis.horizontal,
                       child: Row(
-                          children: categories
-                              .map((category) => Padding(
-                                    padding: const EdgeInsets.only(right: 8),
-                                    child: ChoiceChip(
-                                      label: Text(category),
-                                      selected: _filter == category,
-                                      onSelected: (_) =>
-                                          setState(() => _filter = category),
-                                    ),
-                                  ))
-                              .toList()),
+                        children: categories
+                            .map((category) => Padding(
+                                  padding: const EdgeInsets.only(right: 8),
+                                  child: ChoiceChip(
+                                    label: Text(category),
+                                    selected: _filter == category,
+                                    onSelected: (_) =>
+                                        setState(() => _filter = category),
+                                  ),
+                                ))
+                            .toList(),
+                      ),
                     ),
-                    const SizedBox(height: 18),
-                    Text('NOTIFICATIONS',
-                        style: Theme.of(context).textTheme.labelSmall),
+                    const SizedBox(height: 16),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Row(
+                          children: [
+                            Text(
+                              'ALERTES',
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .labelSmall
+                                  ?.copyWith(
+                                    fontWeight: FontWeight.w700,
+                                    letterSpacing: 0.8,
+                                  ),
+                            ),
+                            if (unreadCount > 0) ...[
+                              const SizedBox(width: 8),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 2,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: AppColors.aquaLight,
+                                  borderRadius:
+                                      BorderRadius.circular(AppRadius.full),
+                                ),
+                                child: Text(
+                                  '$unreadCount non lue${unreadCount > 1 ? 's' : ''}',
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .labelSmall
+                                      ?.copyWith(
+                                        color: AppColors.onAquaLight,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                        TextButton(
+                          style: TextButton.styleFrom(
+                            minimumSize: const Size(0, 36),
+                            padding: const EdgeInsets.symmetric(horizontal: 8),
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          ),
+                          onPressed: (_isMarkingAllRead || unreadCount == 0)
+                              ? null
+                              : _markAllRead,
+                          child: _isMarkingAllRead
+                              ? const SizedBox(
+                                  width: 16,
+                                  height: 16,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                              : const Text('Tout marquer comme lu'),
+                        ),
+                      ],
+                    ),
                     const SizedBox(height: 8),
                     if (_isLoading)
-                      const Center(child: CircularProgressIndicator())
+                      const Padding(
+                        padding: EdgeInsets.all(40),
+                        child: Center(child: CircularProgressIndicator()),
+                      )
                     else if (_errorMessage != null)
                       Card(
-                        child: ListTile(
-                          title: const Text('Notifications indisponibles'),
-                          subtitle: Text(_errorMessage!),
-                          trailing: IconButton(
-                            tooltip: 'Réessayer',
-                            onPressed: _loadNotifications,
-                            icon: const Icon(Icons.refresh),
+                        child: Padding(
+                          padding: const EdgeInsets.all(24),
+                          child: Column(
+                            children: [
+                              const Icon(
+                                Icons.error_outline_rounded,
+                                color: AppColors.error,
+                                size: 32,
+                              ),
+                              const SizedBox(height: 10),
+                              Text(
+                                'Notifications indisponibles',
+                                style: Theme.of(context).textTheme.titleMedium,
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                _errorMessage!,
+                                textAlign: TextAlign.center,
+                                style: Theme.of(context).textTheme.bodySmall,
+                              ),
+                              const SizedBox(height: 14),
+                              OutlinedButton.icon(
+                                onPressed: _loadNotifications,
+                                icon: const Icon(Icons.refresh_rounded),
+                                label: const Text('Réessayer'),
+                              ),
+                            ],
                           ),
                         ),
                       )
                     else if (items.isEmpty)
-                      const Card(
-                        child: ListTile(
-                          title: Text('Aucune notification'),
-                          subtitle: Text(
-                            'Les nouvelles alertes apparaîtront ici.',
+                      Card(
+                        child: Padding(
+                          padding: const EdgeInsets.all(28),
+                          child: Column(
+                            children: [
+                              const Icon(
+                                Icons.notifications_none_rounded,
+                                size: 42,
+                                color: AppColors.aquaInk,
+                              ),
+                              const SizedBox(height: 10),
+                              Text(
+                                'Aucune notification',
+                                style: Theme.of(context).textTheme.titleMedium,
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                'Les nouvelles alertes apparaîtront ici en temps réel.',
+                                textAlign: TextAlign.center,
+                                style: Theme.of(context).textTheme.bodySmall,
+                              ),
+                            ],
                           ),
                         ),
                       )
                     else
                       Card(
-                        child: Column(children: [
-                          for (final notification in items)
-                            _NotificationTile(
-                              notification: notification,
-                              read: notification.isRead,
-                              onTap: _pendingReads.contains(notification.id)
-                                  ? null
-                                  : () => _openNotification(notification),
-                            ),
-                        ]),
+                        child: Column(
+                          children: [
+                            for (var i = 0; i < items.length; i++) ...[
+                              _NotificationTile(
+                                notification: items[i],
+                                read: items[i].isRead,
+                                onTap: _pendingReads.contains(items[i].id)
+                                    ? null
+                                    : () => _openNotification(items[i]),
+                              ),
+                              if (i < items.length - 1)
+                                const Divider(height: 1, indent: 72),
+                            ],
+                          ],
+                        ),
                       ),
-                  ]),
+                  ],
+                ),
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
 }
 
 class _NotificationTile extends StatelessWidget {
-  const _NotificationTile(
-      {required this.notification, required this.read, required this.onTap});
+  const _NotificationTile({
+    required this.notification,
+    required this.read,
+    required this.onTap,
+  });
+
   final _NotificationData notification;
   final bool read;
   final VoidCallback? onTap;
 
   @override
-  Widget build(BuildContext context) => ListTile(
+  Widget build(BuildContext context) {
+    final isPayment = notification.category == 'Paiements';
+    return Container(
+      color: read
+          ? Colors.transparent
+          : AppColors.aquaLight.withValues(alpha: 0.25),
+      child: ListTile(
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         onTap: onTap,
         leading: CircleAvatar(
-          backgroundColor: notification.category == 'Paiements'
-              ? AppColors.successLight
-              : AppColors.aquaLight,
-          child: Icon(notification.icon, color: AppColors.aquaInk),
+          backgroundColor:
+              isPayment ? AppColors.successLight : AppColors.aquaLight,
+          child: Icon(
+            notification.icon,
+            color: isPayment ? AppColors.success : AppColors.aquaInk,
+            size: 20,
+          ),
         ),
-        title: Row(children: [
-          Expanded(child: Text(notification.title)),
-          Text(notification.time,
-              style: Theme.of(context).textTheme.labelSmall),
-          if (!read) ...[
-            const SizedBox(width: 6),
-            const Icon(Icons.circle, size: 8, color: AppColors.aquaAccent),
+        title: Row(
+          children: [
+            Expanded(
+              child: Text(
+                notification.title,
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      fontWeight: read ? FontWeight.w500 : FontWeight.w700,
+                    ),
+              ),
+            ),
+            if (notification.time.isNotEmpty)
+              Text(
+                notification.time,
+                style: Theme.of(context).textTheme.labelSmall,
+              ),
+            if (!read) ...[
+              const SizedBox(width: 6),
+              const Icon(Icons.circle, size: 8, color: AppColors.aquaAccent),
+            ],
           ],
-        ]),
-        subtitle: Text(notification.detail),
-        isThreeLine: true,
-      );
+        ),
+        subtitle: notification.detail.isNotEmpty
+            ? Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(
+                  notification.detail,
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              )
+            : null,
+      ),
+    );
+  }
 }
 
 class _ScreenHeading extends StatelessWidget {
