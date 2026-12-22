@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -278,6 +280,17 @@ class _LoginScreenState extends State<LoginScreen> {
                           ),
                         ),
                       ],
+                    ),
+
+                    // Bloc animé valorisant l'espace libre sous la carte
+                    const Padding(
+                      padding: EdgeInsets.fromLTRB(20, 0, 20, 12),
+                      child: Center(
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(maxWidth: 440),
+                          child: _AnimatedProHighlights(),
+                        ),
+                      ),
                     ),
 
                     // Pied de page discret tout en bas
@@ -920,4 +933,162 @@ class _BrandCarLogoPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _BrandCarLogoPainter oldDelegate) => false;
+}
+
+/// Carrousel animé discret occupant l'espace libre sous la carte de connexion.
+class _AnimatedProHighlights extends StatefulWidget {
+  const _AnimatedProHighlights();
+
+  @override
+  State<_AnimatedProHighlights> createState() => _AnimatedProHighlightsState();
+}
+
+class _AnimatedProHighlightsState extends State<_AnimatedProHighlights> {
+  static const _items = <(IconData icon, String title, String subtitle)>[
+    (
+      Icons.bolt_rounded,
+      'Dispatch intelligent en direct',
+      'Recevez et acceptez vos missions à proximité en un geste.',
+    ),
+    (
+      Icons.photo_camera_outlined,
+      'Suivi photo & qualité certifié',
+      'Inspection avant/après synchronisée instantanément.',
+    ),
+    (
+      Icons.payments_outlined,
+      'Gains & pourboires en CAD',
+      'Consultez vos revenus nets après chaque intervention.',
+    ),
+    (
+      Icons.near_me_outlined,
+      'Itinéraire client intégré',
+      'Guidage GPS direct jusqu’au lieu de stationnement.',
+    ),
+  ];
+
+  int _index = 0;
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer.periodic(const Duration(milliseconds: 3800), (_) {
+      if (!mounted) return;
+      setState(() => _index = (_index + 1) % _items.length);
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  void _nextManual() {
+    setState(() => _index = (_index + 1) % _items.length);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    final current = _items[_index];
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        InkWell(
+          onTap: _nextManual,
+          borderRadius: BorderRadius.circular(16),
+          child: Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.85),
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: const Color(0xFFE2E8F0)),
+            ),
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 420),
+              switchInCurve: Curves.easeOutCubic,
+              switchOutCurve: Curves.easeInCubic,
+              transitionBuilder: (child, animation) {
+                final slide = Tween<Offset>(
+                  begin: const Offset(0, 0.18),
+                  end: Offset.zero,
+                ).animate(animation);
+                return FadeTransition(
+                  opacity: animation,
+                  child: SlideTransition(position: slide, child: child),
+                );
+              },
+              child: Row(
+                key: ValueKey<int>(_index),
+                children: [
+                  Container(
+                    width: 38,
+                    height: 38,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFE0F7F9),
+                      borderRadius: BorderRadius.circular(11),
+                    ),
+                    child: Icon(
+                      current.$1,
+                      size: 19,
+                      color: AppColors.aquaInk,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          current.$2,
+                          style: textTheme.labelMedium?.copyWith(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.primaryNavy,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          current.$3,
+                          style: textTheme.bodySmall?.copyWith(
+                            fontSize: 12,
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 10),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            for (var i = 0; i < _items.length; i++)
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 260),
+                curve: Curves.easeOut,
+                margin: const EdgeInsets.symmetric(horizontal: 3),
+                height: 5,
+                width: i == _index ? 18 : 5,
+                decoration: BoxDecoration(
+                  color: i == _index
+                      ? AppColors.aquaInk
+                      : const Color(0xFFCBD5E1),
+                  borderRadius: BorderRadius.circular(AppRadius.full),
+                ),
+              ),
+          ],
+        ),
+      ],
+    );
+  }
 }
