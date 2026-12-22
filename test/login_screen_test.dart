@@ -9,8 +9,8 @@ void main() {
       const MaterialApp(home: LoginScreen()),
     );
 
-    expect(find.text('Bon retour'), findsOneWidget);
-    expect(find.text('Courriel'), findsOneWidget);
+    expect(find.text('Bienvenue chez ELT LAVE-AUTO'), findsOneWidget);
+    expect(find.text('Courriel professionnel'), findsOneWidget);
     expect(find.text('Mot de passe'), findsOneWidget);
     expect(find.byType(TextFormField), findsNWidgets(2));
     expect(tester.widget<TextField>(find.byType(TextField).last).obscureText,

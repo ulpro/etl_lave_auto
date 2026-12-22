@@ -33,7 +33,7 @@ void main() {
 
     await tester.tap(find.text('Commencer'));
     await tester.pumpAndSettle();
-    expect(find.text('Bon retour'), findsOneWidget);
+    expect(find.text('Se connecter'), findsOneWidget);
   });
 
   testWidgets('permet de passer directement à la connexion sans overflow',
@@ -63,6 +63,6 @@ void main() {
 
     await tester.tap(find.text('Passer'));
     await tester.pumpAndSettle();
-    expect(find.text('Bon retour'), findsOneWidget);
+    expect(find.text('Se connecter'), findsOneWidget);
   });
 }

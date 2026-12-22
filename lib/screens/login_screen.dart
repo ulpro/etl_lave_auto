@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
 import '../routes.dart';
 import '../services/api_client.dart';
 import '../services/realtime_service.dart';
@@ -7,6 +9,7 @@ import '../theme/app_theme.dart';
 
 /// Chemin du logo officiel ELT LAVE-AUTO.
 const String kEltLogoAsset = 'assets/images/logo_elt_lave_auto.jpg';
+const String _kRememberedEmailKey = 'elt_remembered_email';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -21,8 +24,30 @@ class _LoginScreenState extends State<LoginScreen> {
   final _passwordController = TextEditingController();
   final _passwordFocus = FocusNode();
   bool _obscurePassword = true;
+  bool _rememberMe = false;
   bool _isSubmitting = false;
   String? _errorMessage;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadRememberedEmail();
+  }
+
+  Future<void> _loadRememberedEmail() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final saved = prefs.getString(_kRememberedEmailKey);
+      if (saved != null && saved.isNotEmpty && mounted) {
+        setState(() {
+          _emailController.text = saved;
+          _rememberMe = true;
+        });
+      }
+    } catch (_) {
+      // Ignore en environnement de test sans SharedPreferences initialisé.
+    }
+  }
 
   @override
   void dispose() {
@@ -45,6 +70,14 @@ class _LoginScreenState extends State<LoginScreen> {
     });
     try {
       await ApiClient.instance.signIn(email: email, password: password);
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        if (_rememberMe) {
+          await prefs.setString(_kRememberedEmailKey, email);
+        } else {
+          await prefs.remove(_kRememberedEmailKey);
+        }
+      } catch (_) {}
       TextInput.finishAutofillContext();
       await RealtimeService.instance.connect();
       if (!mounted) return;
@@ -124,33 +157,134 @@ class _LoginScreenState extends State<LoginScreen> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-            content:
-                Text('Impossible de demander la réinitialisation : $error')),
+          content: Text('Impossible de demander la réinitialisation : $error'),
+        ),
       );
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final topPadding = MediaQuery.paddingOf(context).top;
+    final bottomPadding = MediaQuery.paddingOf(context).bottom;
+
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: AppTheme.systemUiOverlayStyle,
+      value: AppTheme.darkSystemUiOverlayStyle,
       child: Scaffold(
-        backgroundColor: Colors.white,
+        backgroundColor: AppColors.surfaceBg,
         body: LayoutBuilder(
           builder: (context, constraints) {
-            final isDesktop = constraints.maxWidth >= 1024;
-            return Row(
-              children: [
-                if (isDesktop) const Expanded(flex: 5, child: _BrandPanel()),
-                Expanded(
-                  flex: 6,
-                  child: _LoginColumn(
-                    isDesktop: isDesktop,
-                    footer: _buildFooter(context),
-                    child: _buildLoginContent(context, isDesktop),
-                  ),
+            final minHeight = constraints.maxHeight.isFinite
+                ? constraints.maxHeight
+                : 0.0;
+            return SingleChildScrollView(
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: minHeight),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    // Zone supérieure : bandeau bleu marine + carte flottante qui chevauche
+                    Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        // Fond bleu marine dégradé derrière l'en-tête et le haut de la carte
+                        Container(
+                          width: double.infinity,
+                          padding: EdgeInsets.fromLTRB(
+                            20,
+                            topPadding + 16,
+                            20,
+                            72,
+                          ),
+                          decoration: const BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                              colors: [
+                                Color(0xFF07112B),
+                                AppColors.primaryNavy,
+                                AppColors.secondaryNavy,
+                              ],
+                            ),
+                          ),
+                          child: Center(
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 440),
+                              child: _buildHeroHeader(context),
+                            ),
+                          ),
+                        ),
+                        // Halos décoratifs subtils dans l'en-tête
+                        Positioned(
+                          top: -60,
+                          right: -60,
+                          child: IgnorePointer(
+                            child: Container(
+                              width: 200,
+                              height: 200,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                gradient: RadialGradient(
+                                  colors: [
+                                    AppColors.aquaAccent
+                                        .withValues(alpha: 0.16),
+                                    AppColors.aquaAccent.withValues(alpha: 0.0),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    // Carte blanche remontée sur le bandeau bleu marine
+                    Transform.translate(
+                      offset: const Offset(0, -44),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 20),
+                        child: Center(
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 440),
+                            child: _buildFormCard(context),
+                          ),
+                        ),
+                      ),
+                    ),
+                    // Pied de page discret
+                    Padding(
+                      padding: EdgeInsets.fromLTRB(
+                        20,
+                        0,
+                        20,
+                        (bottomPadding > 0 ? bottomPadding : 16) + 8,
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const Icon(
+                            Icons.lock_outline_rounded,
+                            size: 15,
+                            color: AppColors.aquaInk,
+                          ),
+                          const SizedBox(width: 6),
+                          Flexible(
+                            child: Text(
+                              'Votre espace professionnel ELT LAVE-AUTO',
+                              textAlign: TextAlign.center,
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .bodySmall
+                                  ?.copyWith(color: AppColors.textSecondary),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
-              ],
+              ),
             );
           },
         ),
@@ -158,223 +292,381 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
-  Widget _buildLoginContent(BuildContext context, bool isDesktop) {
+  Widget _buildHeroHeader(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
-    final form = AutofillGroup(
-      child: Form(
-        key: _formKey,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // Ligne supérieure : Connexion sécurisée + Tableau de bord
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 12,
+          runSpacing: 8,
           children: [
-            const _FieldLabel('Courriel'),
-            const SizedBox(height: 8),
-            TextFormField(
-              controller: _emailController,
-              enabled: !_isSubmitting,
-              keyboardType: TextInputType.emailAddress,
-              textInputAction: TextInputAction.next,
-              autocorrect: false,
-              enableSuggestions: false,
-              autofillHints: const [AutofillHints.email],
-              onFieldSubmitted: (_) => _passwordFocus.requestFocus(),
-              validator: (value) {
-                final email = value?.trim() ?? '';
-                if (email.isEmpty) return 'Courriel requis.';
-                if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email)) {
-                  return 'Saisis une adresse courriel valide.';
-                }
-                return null;
-              },
-              decoration: _inputDecoration(
-                hint: 'technicien@eltlaveauto.ca',
-                icon: Icons.mail_outline_rounded,
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              decoration: BoxDecoration(
+                color: AppColors.aquaAccent.withValues(alpha: 0.10),
+                borderRadius: BorderRadius.circular(AppRadius.full),
+                border: Border.all(
+                  color: AppColors.aquaAccent.withValues(alpha: 0.35),
+                ),
               ),
-            ),
-            const SizedBox(height: 18),
-            Wrap(
-              alignment: WrapAlignment.spaceBetween,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              runSpacing: 0,
-              children: [
-                const _FieldLabel('Mot de passe'),
-                TextButton(
-                  onPressed: _isSubmitting ? null : _requestPasswordReset,
-                  style: TextButton.styleFrom(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
-                    minimumSize: const Size(0, 32),
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(
+                    Icons.verified_user_outlined,
+                    size: 14,
+                    color: AppColors.aquaAccent,
                   ),
-                  child: Text(
-                    'Mot de passe oublié ?',
+                  const SizedBox(width: 6),
+                  Text(
+                    'Connexion sécurisée',
                     style: textTheme.labelSmall?.copyWith(
-                      color: AppColors.aquaInk,
+                      color: Colors.white,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 6),
-            TextFormField(
-              controller: _passwordController,
-              focusNode: _passwordFocus,
-              enabled: !_isSubmitting,
-              obscureText: _obscurePassword,
-              textInputAction: TextInputAction.done,
-              autofillHints: const [AutofillHints.password],
-              validator: (value) =>
-                  (value ?? '').isEmpty ? 'Mot de passe requis.' : null,
-              onFieldSubmitted: (_) => _submit(),
-              decoration: _inputDecoration(
-                hint: 'Votre mot de passe',
-                icon: Icons.lock_outline_rounded,
-              ).copyWith(
-                suffixIcon: IconButton(
-                  tooltip: _obscurePassword
-                      ? 'Afficher le mot de passe'
-                      : 'Masquer le mot de passe',
-                  onPressed: () =>
-                      setState(() => _obscurePassword = !_obscurePassword),
-                  icon: Icon(
-                    _obscurePassword
-                        ? Icons.visibility_outlined
-                        : Icons.visibility_off_outlined,
-                    color: AppColors.textSecondary,
-                  ),
-                ),
+                ],
               ),
             ),
-            if (_errorMessage != null) ...[
-              const SizedBox(height: 16),
-              _ErrorBanner(message: _errorMessage!),
-            ],
-            const SizedBox(height: 24),
-            ElevatedButton(
-              onPressed: _isSubmitting ? null : _submit,
-              style: ElevatedButton.styleFrom(
-                minimumSize: const Size(double.infinity, 54),
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                disabledBackgroundColor:
-                    AppColors.primaryNavy.withValues(alpha: 0.85),
-                disabledForegroundColor: Colors.white,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(AppRadius.md),
-                ),
-              ),
-              child: _isSubmitting
-                  ? const Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: AppColors.aquaAccent,
-                          ),
-                        ),
-                        SizedBox(width: 12),
-                        Flexible(child: Text('Connexion…')),
-                      ],
-                    )
-                  : const Text(
-                      'Se connecter',
-                      textAlign: TextAlign.center,
-                    ),
-            ),
-            const SizedBox(height: 18),
             Row(
-              mainAxisAlignment: MainAxisAlignment.center,
+              mainAxisSize: MainAxisSize.min,
               children: [
                 const Icon(
-                  Icons.verified_user_outlined,
-                  size: 16,
-                  color: AppColors.aquaInk,
+                  Icons.grid_view_rounded,
+                  size: 15,
+                  color: AppColors.aquaAccent,
                 ),
-                const SizedBox(width: 6),
-                Flexible(
-                  child: Text(
-                    'Connexion chiffrée · session protégée sur l’appareil',
-                    textAlign: TextAlign.center,
-                    style: textTheme.bodySmall,
+                const SizedBox(width: 5),
+                Text(
+                  'Tableau de bord',
+                  style: textTheme.labelSmall?.copyWith(
+                    color: AppColors.aquaAccent,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
               ],
             ),
           ],
         ),
-      ),
-    );
+        const SizedBox(height: 22),
 
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (!isDesktop) ...[
-          const Center(child: _EltLogo(width: 220)),
-          const SizedBox(height: 20),
-        ],
-        Center(
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-            decoration: BoxDecoration(
-              color: AppColors.aquaLight,
-              borderRadius: BorderRadius.circular(AppRadius.full),
-            ),
-            child: Wrap(
-              alignment: WrapAlignment.center,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: 6,
-              children: [
-                const Icon(Icons.badge_outlined,
-                    size: 14, color: AppColors.aquaInk),
-                Text(
-                  'Espace technicien',
-                  style: textTheme.labelSmall?.copyWith(
-                    color: AppColors.onAquaLight,
-                    fontWeight: FontWeight.w600,
-                  ),
+        // Ligne marque : logo ELT LAVE-AUTO + nom + badge Technicien
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            Container(
+              width: 60,
+              height: 60,
+              padding: const EdgeInsets.all(6),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(AppRadius.lg),
+                border: Border.all(
+                  color: AppColors.aquaAccent.withValues(alpha: 0.65),
+                  width: 1.5,
                 ),
-              ],
+                boxShadow: [
+                  BoxShadow(
+                    color: AppColors.aquaAccent.withValues(alpha: 0.18),
+                    blurRadius: 16,
+                    offset: const Offset(0, 4),
+                  ),
+                ],
+              ),
+              child: Image.asset(
+                kEltLogoAsset,
+                fit: BoxFit.contain,
+                filterQuality: FilterQuality.high,
+                errorBuilder: (_, __, ___) => const Icon(
+                  Icons.directions_car_rounded,
+                  color: AppColors.primaryNavy,
+                  size: 28,
+                ),
+              ),
             ),
-          ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Wrap(
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 8,
+                    runSpacing: 4,
+                    children: [
+                      Text(
+                        'ELT LAVE-AUTO',
+                        style: textTheme.titleMedium?.copyWith(
+                          color: Colors.white,
+                          fontSize: 19,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 0.2,
+                        ),
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 3,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.aquaLight,
+                          borderRadius: BorderRadius.circular(AppRadius.full),
+                        ),
+                        child: Text(
+                          'Technicien',
+                          style: textTheme.labelSmall?.copyWith(
+                            color: AppColors.primaryNavy,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Esthétique automobile mobile · Canada',
+                    style: textTheme.bodySmall?.copyWith(
+                      color: Colors.white.withValues(alpha: 0.72),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 24),
+
+        // Titre principal d'accueil
         Text(
-          'Bon retour',
-          textAlign: TextAlign.center,
-          style: textTheme.headlineLarge,
+          'Bienvenue chez ELT LAVE-AUTO',
+          style: textTheme.headlineLarge?.copyWith(
+            color: Colors.white,
+            fontSize: 26,
+            height: 32 / 26,
+            fontWeight: FontWeight.w800,
+          ),
         ),
         const SizedBox(height: 6),
         Text(
-          'Connectez-vous pour retrouver vos missions du jour.',
-          textAlign: TextAlign.center,
-          style: textTheme.bodyMedium?.copyWith(color: AppColors.textSecondary),
+          'Connectez-vous à votre espace technicien.',
+          style: textTheme.bodyMedium?.copyWith(
+            color: Colors.white.withValues(alpha: 0.78),
+          ),
         ),
-        const SizedBox(height: 28),
-        if (isDesktop)
-          Container(
-            padding: const EdgeInsets.all(28),
-            decoration: BoxDecoration(
-              color: AppColors.surfaceCard,
-              borderRadius: BorderRadius.circular(AppRadius.xl),
-              border: Border.all(color: AppColors.outlineSubtle),
-              boxShadow: [
-                BoxShadow(
-                  color: AppColors.primaryNavy.withValues(alpha: 0.06),
-                  blurRadius: 32,
-                  offset: const Offset(0, 12),
-                ),
-              ],
-            ),
-            child: form,
-          )
-        else
-          form,
       ],
+    );
+  }
+
+  Widget _buildFormCard(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    return Container(
+      decoration: BoxDecoration(
+        color: AppColors.surfaceCard,
+        borderRadius: BorderRadius.circular(22),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.primaryNavy.withValues(alpha: 0.12),
+            blurRadius: 28,
+            offset: const Offset(0, 14),
+          ),
+        ],
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // Barre supérieure signature aqua (#00C2CB)
+          Container(
+            height: 4,
+            color: AppColors.aquaAccent,
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(22, 24, 22, 24),
+            child: AutofillGroup(
+              child: Form(
+                key: _formKey,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const _FieldLabel('Courriel professionnel'),
+                    const SizedBox(height: 8),
+                    TextFormField(
+                      controller: _emailController,
+                      enabled: !_isSubmitting,
+                      keyboardType: TextInputType.emailAddress,
+                      textInputAction: TextInputAction.next,
+                      autocorrect: false,
+                      enableSuggestions: false,
+                      autofillHints: const [AutofillHints.email],
+                      onFieldSubmitted: (_) => _passwordFocus.requestFocus(),
+                      validator: (value) {
+                        final email = value?.trim() ?? '';
+                        if (email.isEmpty) return 'Courriel requis.';
+                        if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$')
+                            .hasMatch(email)) {
+                          return 'Saisis une adresse courriel valide.';
+                        }
+                        return null;
+                      },
+                      decoration: _inputDecoration(
+                        hint: 'technicien@eltlaveauto.ca',
+                        icon: Icons.mail_outline_rounded,
+                      ),
+                    ),
+                    const SizedBox(height: 18),
+                    const _FieldLabel('Mot de passe'),
+                    const SizedBox(height: 8),
+                    TextFormField(
+                      controller: _passwordController,
+                      focusNode: _passwordFocus,
+                      enabled: !_isSubmitting,
+                      obscureText: _obscurePassword,
+                      textInputAction: TextInputAction.done,
+                      autofillHints: const [AutofillHints.password],
+                      validator: (value) =>
+                          (value ?? '').isEmpty ? 'Mot de passe requis.' : null,
+                      onFieldSubmitted: (_) => _submit(),
+                      decoration: _inputDecoration(
+                        hint: '••••••••••••',
+                        icon: Icons.lock_outline_rounded,
+                      ).copyWith(
+                        suffixIcon: IconButton(
+                          tooltip: _obscurePassword
+                              ? 'Afficher le mot de passe'
+                              : 'Masquer le mot de passe',
+                          onPressed: () => setState(
+                              () => _obscurePassword = !_obscurePassword),
+                          icon: Icon(
+                            _obscurePassword
+                                ? Icons.visibility_outlined
+                                : Icons.visibility_off_outlined,
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 8,
+                      runSpacing: 4,
+                      children: [
+                        InkWell(
+                          borderRadius: BorderRadius.circular(AppRadius.sm),
+                          onTap: _isSubmitting
+                              ? null
+                              : () =>
+                                  setState(() => _rememberMe = !_rememberMe),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 4),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  _rememberMe
+                                      ? Icons.check_circle_rounded
+                                      : Icons.radio_button_unchecked_rounded,
+                                  size: 20,
+                                  color: _rememberMe
+                                      ? AppColors.aquaInk
+                                      : AppColors.outline,
+                                ),
+                                const SizedBox(width: 8),
+                                Text(
+                                  'Se souvenir de moi',
+                                  style: textTheme.bodySmall?.copyWith(
+                                    color: AppColors.textSecondary,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        TextButton(
+                          onPressed:
+                              _isSubmitting ? null : _requestPasswordReset,
+                          style: TextButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 4,
+                              vertical: 4,
+                            ),
+                            minimumSize: const Size(0, 32),
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          ),
+                          child: Text(
+                            'Mot de passe oublié ?',
+                            style: textTheme.labelSmall?.copyWith(
+                              color: AppColors.aquaInk,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (_errorMessage != null) ...[
+                      const SizedBox(height: 14),
+                      _ErrorBanner(message: _errorMessage!),
+                    ],
+                    const SizedBox(height: 20),
+                    SizedBox(
+                      height: 54,
+                      child: ElevatedButton(
+                        onPressed: _isSubmitting ? null : _submit,
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppColors.primaryNavy,
+                          foregroundColor: Colors.white,
+                          minimumSize: const Size(double.infinity, 54),
+                          disabledBackgroundColor:
+                              AppColors.primaryNavy.withValues(alpha: 0.85),
+                          disabledForegroundColor: Colors.white,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                        ),
+                        child: _isSubmitting
+                            ? const Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  SizedBox(
+                                    width: 18,
+                                    height: 18,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: AppColors.aquaAccent,
+                                    ),
+                                  ),
+                                  SizedBox(width: 12),
+                                  Text('Connexion…'),
+                                ],
+                              )
+                            : const Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text('Se connecter'),
+                                  SizedBox(width: 8),
+                                  Icon(
+                                    Icons.arrow_forward_rounded,
+                                    size: 20,
+                                    color: AppColors.aquaAccent,
+                                  ),
+                                ],
+                              ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -386,319 +678,30 @@ class _LoginScreenState extends State<LoginScreen> {
       hintText: hint,
       filled: true,
       fillColor: AppColors.surfaceBg,
-      prefixIcon: Icon(icon, color: AppColors.textSecondary),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+      prefixIcon: Icon(icon, color: AppColors.aquaInk),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
       enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(AppRadius.md),
-        borderSide: const BorderSide(color: AppColors.outlineSubtle),
+        borderRadius: BorderRadius.circular(14),
+        borderSide: const BorderSide(color: AppColors.outline),
       ),
       focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(AppRadius.md),
+        borderRadius: BorderRadius.circular(14),
         borderSide: const BorderSide(color: AppColors.aquaAccent, width: 1.6),
       ),
       errorBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(AppRadius.md),
+        borderRadius: BorderRadius.circular(14),
         borderSide: const BorderSide(color: AppColors.error),
       ),
       focusedErrorBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(AppRadius.md),
+        borderRadius: BorderRadius.circular(14),
         borderSide: const BorderSide(color: AppColors.error, width: 1.6),
       ),
       disabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(AppRadius.md),
+        borderRadius: BorderRadius.circular(14),
         borderSide: const BorderSide(color: AppColors.outlineSubtle),
       ),
     );
   }
-
-  Widget _buildFooter(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-    return Column(
-      children: [
-        Wrap(
-          alignment: WrapAlignment.center,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: 4,
-          children: [
-            Text('Pas encore de compte ?', style: textTheme.bodySmall),
-            Text(
-              'Contactez votre responsable.',
-              style: textTheme.bodySmall?.copyWith(
-                color: AppColors.primaryNavy,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 10),
-        Text(
-          '© 2026 ELT LAVE-AUTO · Montréal, QC',
-          textAlign: TextAlign.center,
-          style: textTheme.labelSmall,
-        ),
-      ],
-    );
-  }
-}
-
-class _LoginColumn extends StatelessWidget {
-  const _LoginColumn({
-    required this.isDesktop,
-    required this.child,
-    required this.footer,
-  });
-
-  final bool isDesktop;
-  final Widget child;
-  final Widget footer;
-
-  @override
-  Widget build(BuildContext context) {
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        if (!isDesktop) ...[
-          // Halo bleu discret rappelant les éclaboussures du logo.
-          Positioned(
-            top: -120,
-            right: -100,
-            child: IgnorePointer(
-              child: Container(
-                width: 280,
-                height: 280,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: RadialGradient(
-                    colors: [
-                      AppColors.aquaAccent.withValues(alpha: 0.18),
-                      AppColors.aquaAccent.withValues(alpha: 0.0),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
-          Positioned(
-            bottom: -140,
-            left: -120,
-            child: IgnorePointer(
-              child: Container(
-                width: 300,
-                height: 300,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: RadialGradient(
-                    colors: [
-                      AppColors.primaryNavy.withValues(alpha: 0.06),
-                      AppColors.primaryNavy.withValues(alpha: 0.0),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ],
-        SafeArea(
-          child: LayoutBuilder(
-            builder: (context, safeConstraints) {
-              final minHeight = safeConstraints.maxHeight.isFinite
-                  ? (safeConstraints.maxHeight - 56)
-                      .clamp(0.0, double.infinity)
-                      .toDouble()
-                  : 0.0;
-              return SingleChildScrollView(
-                keyboardDismissBehavior:
-                    ScrollViewKeyboardDismissBehavior.onDrag,
-                padding: EdgeInsets.fromLTRB(
-                  24,
-                  isDesktop ? 48 : 28,
-                  24,
-                  24,
-                ),
-                child: Center(
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(
-                      maxWidth: isDesktop ? 460 : 420,
-                      minHeight: minHeight,
-                    ),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        child,
-                        const SizedBox(height: 32),
-                        footer,
-                      ],
-                    ),
-                  ),
-                ),
-              );
-            },
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-/// Logo officiel ELT LAVE-AUTO, avec repli textuel si l'asset est absent.
-class _EltLogo extends StatelessWidget {
-  const _EltLogo({required this.width});
-
-  final double width;
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      label: 'Logo ELT LAVE-AUTO',
-      image: true,
-      child: SizedBox(
-        width: width,
-        child: AspectRatio(
-          aspectRatio: 3 / 2,
-          child: Image.asset(
-            kEltLogoAsset,
-            fit: BoxFit.contain,
-            filterQuality: FilterQuality.high,
-            errorBuilder: (context, error, stackTrace) => Center(
-              child: Text(
-                'ELT LAVE-AUTO',
-                style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                      color: AppColors.primaryNavy,
-                      fontWeight: FontWeight.w800,
-                    ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _BrandPanel extends StatelessWidget {
-  const _BrandPanel();
-
-  @override
-  Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-    return ClipRect(
-      child: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [AppColors.primaryNavy, AppColors.secondaryNavy],
-          ),
-        ),
-        child: Stack(
-          children: [
-            Positioned(
-              top: -120,
-              right: -120,
-              child: _AmbientCircle(
-                size: 360,
-                color: AppColors.aquaAccent.withValues(alpha: 0.14),
-              ),
-            ),
-            Positioned(
-              bottom: -140,
-              left: -100,
-              child: _AmbientCircle(
-                size: 320,
-                color: AppColors.aquaAccent.withValues(alpha: 0.08),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.all(48),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // Le logo (fond blanc) est présenté dans une carte claire.
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 18, vertical: 10),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(AppRadius.xl),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.25),
-                          blurRadius: 30,
-                          offset: const Offset(0, 14),
-                        ),
-                      ],
-                    ),
-                    child: const _EltLogo(width: 200),
-                  ),
-                  const Spacer(),
-                  ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 460),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          "Vos interventions d'esthétique automobile, simplifiées.",
-                          style: textTheme.headlineLarge?.copyWith(
-                            color: Colors.white,
-                            fontSize: 34,
-                            height: 42 / 34,
-                          ),
-                        ),
-                        const SizedBox(height: 16),
-                        Text(
-                          'Missions du jour, inspections terrain, photos et revenus en temps réel — depuis votre mobile ou votre poste.',
-                          style: textTheme.bodyMedium?.copyWith(
-                            color: Colors.white.withValues(alpha: 0.75),
-                          ),
-                        ),
-                        const SizedBox(height: 28),
-                        const _BrandBullet(
-                          icon: Icons.bolt_rounded,
-                          text: 'Propositions de missions en temps réel',
-                        ),
-                        const SizedBox(height: 12),
-                        const _BrandBullet(
-                          icon: Icons.photo_camera_outlined,
-                          text:
-                              'Inspection, photos terrain et contrôle qualité',
-                        ),
-                        const SizedBox(height: 12),
-                        const _BrandBullet(
-                          icon: Icons.account_balance_wallet_outlined,
-                          text: 'Gains, pourboires et retraits en CAD',
-                        ),
-                      ],
-                    ),
-                  ),
-                  const Spacer(),
-                  Text(
-                    '© 2026 ELT LAVE-AUTO — Espace Technicien',
-                    style: textTheme.labelSmall?.copyWith(
-                      color: Colors.white.withValues(alpha: 0.6),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _AmbientCircle extends StatelessWidget {
-  const _AmbientCircle({required this.size, required this.color});
-
-  final double size;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) => Container(
-        width: size,
-        height: size,
-        decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-      );
 }
 
 class _FieldLabel extends StatelessWidget {
@@ -735,8 +738,11 @@ class _ErrorBanner extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Icon(Icons.error_outline_rounded,
-                color: AppColors.error, size: 18),
+            const Icon(
+              Icons.error_outline_rounded,
+              color: AppColors.error,
+              size: 18,
+            ),
             const SizedBox(width: 8),
             Expanded(
               child: Text(
@@ -750,39 +756,6 @@ class _ErrorBanner extends StatelessWidget {
           ],
         ),
       ),
-    );
-  }
-}
-
-class _BrandBullet extends StatelessWidget {
-  const _BrandBullet({required this.icon, required this.text});
-
-  final IconData icon;
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Container(
-          width: 34,
-          height: 34,
-          decoration: BoxDecoration(
-            color: AppColors.aquaAccent.withValues(alpha: 0.15),
-            borderRadius: BorderRadius.circular(AppRadius.sm),
-          ),
-          child: Icon(icon, color: AppColors.aquaAccent, size: 18),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Text(
-            text,
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: Colors.white.withValues(alpha: 0.92),
-                ),
-          ),
-        ),
-      ],
     );
   }
 }
