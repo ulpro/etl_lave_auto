@@ -283,12 +283,12 @@ class _LoginScreenState extends State<LoginScreen> {
                     ),
 
                     // Bloc animé valorisant l'espace libre sous la carte
-                    const Padding(
-                      padding: EdgeInsets.fromLTRB(20, 0, 20, 12),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
                       child: Center(
                         child: ConstrainedBox(
-                          constraints: BoxConstraints(maxWidth: 440),
-                          child: _AnimatedProHighlights(),
+                          constraints: const BoxConstraints(maxWidth: 440),
+                          child: const _AnimatedProHighlights(),
                         ),
                       ),
                     ),
