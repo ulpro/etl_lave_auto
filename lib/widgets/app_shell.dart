@@ -14,6 +14,39 @@ enum NavSection {
   profile,
 }
 
+/// Bouton retour uniforme qui revient à l'écran précédent ou vers une route
+/// de repli si la pile de navigation est vide.
+class AppBackButton extends StatelessWidget {
+  const AppBackButton({
+    super.key,
+    this.fallbackRoute = AppRoutes.dashboard,
+  });
+
+  final String fallbackRoute;
+
+  @override
+  Widget build(BuildContext context) {
+    return IconButton(
+      tooltip: 'Retour',
+      onPressed: () {
+        if (Navigator.canPop(context)) {
+          Navigator.pop(context);
+        } else {
+          Navigator.pushReplacementNamed(context, fallbackRoute);
+        }
+      },
+      style: IconButton.styleFrom(
+        backgroundColor: AppColors.surfaceCard,
+        side: const BorderSide(color: AppColors.outlineSubtle),
+      ),
+      icon: const Icon(
+        Icons.arrow_back_rounded,
+        color: AppColors.primaryNavy,
+      ),
+    );
+  }
+}
+
 /// Responsive application shell:
 /// - Desktop (>= 1024px): persistent left sidebar in primaryNavy
 /// - Mobile / Tablet (< 1024px): optional bottom navigation bar
@@ -368,9 +401,10 @@ class _MobileBottomNav extends StatelessWidget {
                         icon: item.$2,
                         label: item.$3,
                         selected: activeSection == item.$1,
-                        onTap: () => Navigator.pushReplacementNamed(
+                        onTap: () => Navigator.pushNamedAndRemoveUntil(
                           context,
                           item.$4,
+                          (route) => false,
                         ),
                       ),
                     ),
@@ -381,9 +415,10 @@ class _MobileBottomNav extends StatelessWidget {
                         icon: item.$2,
                         label: item.$3,
                         selected: activeSection == item.$1,
-                        onTap: () => Navigator.pushReplacementNamed(
+                        onTap: () => Navigator.pushNamedAndRemoveUntil(
                           context,
                           item.$4,
+                          (route) => false,
                         ),
                       ),
                     ),
@@ -403,9 +438,10 @@ class _MobileBottomNav extends StatelessWidget {
                       shadowColor:
                           AppColors.primaryNavy.withValues(alpha: 0.28),
                       child: InkWell(
-                        onTap: () => Navigator.pushReplacementNamed(
+                        onTap: () => Navigator.pushNamedAndRemoveUntil(
                           context,
                           AppRoutes.missions,
+                          (route) => false,
                         ),
                         customBorder: const CircleBorder(),
                         child: SizedBox(

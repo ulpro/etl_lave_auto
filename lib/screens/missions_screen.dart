@@ -117,15 +117,21 @@ class _MissionsScreenState extends State<MissionsScreen> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('Mes missions',
-                            style: Theme.of(context).textTheme.headlineMedium),
-                        const SizedBox(height: 4),
-                        Text('Gérez vos interventions',
-                            style: Theme.of(context).textTheme.bodySmall),
-                      ],
+                    if (Navigator.canPop(context)) ...[
+                      const AppBackButton(),
+                      const SizedBox(width: 12),
+                    ],
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('Mes missions',
+                              style: Theme.of(context).textTheme.headlineMedium),
+                          const SizedBox(height: 4),
+                          Text('Gérez vos interventions',
+                              style: Theme.of(context).textTheme.bodySmall),
+                        ],
+                      ),
                     ),
                     if (width >= 600)
                       ElevatedButton.icon(

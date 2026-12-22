@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../routes.dart';
 import '../services/api_client.dart';
 import '../services/realtime_service.dart';
 import '../theme/app_theme.dart';
@@ -444,19 +445,7 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                   children: [
                     Row(
                       children: [
-                        IconButton(
-                          onPressed: () => Navigator.maybePop(context),
-                          style: IconButton.styleFrom(
-                            backgroundColor: AppColors.surfaceCard,
-                            side: const BorderSide(
-                              color: AppColors.outlineSubtle,
-                            ),
-                          ),
-                          icon: const Icon(
-                            Icons.arrow_back_rounded,
-                            color: AppColors.primaryNavy,
-                          ),
-                        ),
+                        const AppBackButton(fallbackRoute: AppRoutes.profile),
                         const SizedBox(width: 12),
                         Expanded(
                           child: Column(

@@ -95,16 +95,7 @@ class MissionDetailScreen extends StatelessWidget {
                   children: [
                     Row(
                       children: [
-                        IconButton(
-                          onPressed: () => Navigator.pop(context),
-                          style: IconButton.styleFrom(
-                            backgroundColor: AppColors.surfaceCard,
-                            side: const BorderSide(
-                                color: AppColors.outlineSubtle),
-                          ),
-                          icon: const Icon(Icons.arrow_back_rounded,
-                              color: AppColors.primaryNavy),
-                        ),
+                        const AppBackButton(fallbackRoute: AppRoutes.missions),
                         const SizedBox(width: 12),
                         Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -349,15 +340,7 @@ class MissionDetailScreen extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  IconButton(
-                    onPressed: () => Navigator.maybePop(context),
-                    style: IconButton.styleFrom(
-                      backgroundColor: AppColors.surfaceCard,
-                      side: const BorderSide(color: AppColors.outlineSubtle),
-                    ),
-                    icon: const Icon(Icons.arrow_back_rounded,
-                        color: AppColors.primaryNavy),
-                  ),
+                  const AppBackButton(fallbackRoute: AppRoutes.missions),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(

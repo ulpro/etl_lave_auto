@@ -75,13 +75,28 @@ class _PlanningContentState extends State<_PlanningContent> {
         child: ListView(
           padding: EdgeInsets.all(isDesktop ? 32 : AppSpacing.pageMargin),
           children: [
-            Text(
-              'Mon planning',
-              style: Theme.of(context).textTheme.headlineMedium,
-            ),
-            Text(
-              'Organisez votre semaine',
-              style: Theme.of(context).textTheme.bodySmall,
+            Row(
+              children: [
+                if (Navigator.canPop(context)) ...[
+                  const AppBackButton(),
+                  const SizedBox(width: 12),
+                ],
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Mon planning',
+                        style: Theme.of(context).textTheme.headlineMedium,
+                      ),
+                      Text(
+                        'Organisez votre semaine',
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
             const SizedBox(height: 18),
             Center(
@@ -832,13 +847,29 @@ class _FinancesContentState extends State<_FinancesContent> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Text(
-                      'Mes finances',
-                      style: Theme.of(context).textTheme.headlineMedium,
-                    ),
-                    Text(
-                      'Suivez vos revenus et paiements',
-                      style: Theme.of(context).textTheme.bodySmall,
+                    Row(
+                      children: [
+                        if (Navigator.canPop(context)) ...[
+                          const AppBackButton(),
+                          const SizedBox(width: 12),
+                        ],
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Mes finances',
+                                style:
+                                    Theme.of(context).textTheme.headlineMedium,
+                              ),
+                              Text(
+                                'Suivez vos revenus et paiements',
+                                style: Theme.of(context).textTheme.bodySmall,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                     ),
                     const SizedBox(height: 18),
                     if (isDesktop)
@@ -1699,6 +1730,10 @@ class _BackendDataScreenState extends State<_BackendDataScreen> {
                   children: [
                     Row(
                       children: [
+                        if (Navigator.canPop(context)) ...[
+                          const AppBackButton(),
+                          const SizedBox(width: 12),
+                        ],
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,

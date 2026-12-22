@@ -2432,6 +2432,10 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                     Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
+                          if (Navigator.canPop(context)) ...[
+                            const AppBackButton(),
+                            const SizedBox(width: 12),
+                          ],
                           Expanded(
                               child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -2556,18 +2560,7 @@ class _ScreenHeading extends StatelessWidget {
   final String subtitle;
   @override
   Widget build(BuildContext context) => Row(children: [
-        IconButton(
-          tooltip: 'Retour',
-          onPressed: () => Navigator.maybePop(context),
-          style: IconButton.styleFrom(
-            backgroundColor: AppColors.surfaceCard,
-            side: const BorderSide(color: AppColors.outlineSubtle),
-          ),
-          icon: const Icon(
-            Icons.arrow_back_rounded,
-            color: AppColors.primaryNavy,
-          ),
-        ),
+        const AppBackButton(fallbackRoute: AppRoutes.missions),
         const SizedBox(width: 12),
         Expanded(
           child:
