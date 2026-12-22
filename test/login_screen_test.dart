@@ -3,16 +3,16 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:rl_auto_technician/screens/login_screen.dart';
 
 void main() {
-  testWidgets('affiche le formulaire et permet de voir le mot de passe',
+  testWidgets('affiche le formulaire, valide et permet de voir le mot de passe',
       (tester) async {
     await tester.pumpWidget(
       const MaterialApp(home: LoginScreen()),
     );
 
-    expect(find.text('Bienvenue chez ELT LAVE-AUTO'), findsOneWidget);
+    expect(find.text('Bon retour'), findsOneWidget);
     expect(find.text('Courriel'), findsOneWidget);
     expect(find.text('Mot de passe'), findsOneWidget);
-    expect(find.byType(TextField), findsNWidgets(2));
+    expect(find.byType(TextFormField), findsNWidgets(2));
     expect(tester.widget<TextField>(find.byType(TextField).last).obscureText,
         isTrue);
 
@@ -22,6 +22,11 @@ void main() {
     expect(tester.widget<TextField>(find.byType(TextField).last).obscureText,
         isFalse);
     expect(find.byTooltip('Masquer le mot de passe'), findsOneWidget);
+
+    await tester.tap(find.text('Se connecter'));
+    await tester.pump();
+    expect(find.text('Courriel requis.'), findsOneWidget);
+    expect(find.text('Mot de passe requis.'), findsOneWidget);
   });
 
   testWidgets('supporte une taille de fenêtre temporairement nulle',
@@ -77,17 +82,14 @@ void main() {
       expect(tester.takeException(), isNull);
     }
 
-    // Petit écran + grande police + barre de navigation 3 boutons
     await pumpVariant(
       size: const Size(320, 568),
       padding: const EdgeInsets.only(top: 24, bottom: 48),
       viewInsets: EdgeInsets.zero,
       textScale: 1.6,
     );
-    expect(find.text('Se souvenir de moi'), findsOneWidget);
     expect(find.text('Mot de passe oublié ?'), findsOneWidget);
 
-    // Navigation par gestes + clavier ouvert
     await pumpVariant(
       size: const Size(360, 640),
       padding: const EdgeInsets.only(top: 24, bottom: 24),

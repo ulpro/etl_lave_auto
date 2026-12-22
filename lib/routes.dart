@@ -4,6 +4,7 @@ class AppRoutes {
   static const String login = '/login';
   static const String dashboard = '/dashboard';
   static const String missions = '/missions';
+  static const String profile = '/profile';
   static const String marketplace = '/marketplace';
   static const String missionDetail = '/mission-detail';
   static const String missionProposal = '/mission-proposal';

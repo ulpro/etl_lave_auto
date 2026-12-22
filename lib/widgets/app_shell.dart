@@ -11,6 +11,7 @@ enum NavSection {
   planning,
   finances,
   notifications,
+  profile,
 }
 
 /// Responsive application shell:
@@ -176,6 +177,14 @@ class _DesktopSidebar extends StatelessWidget {
             onTap: () => Navigator.pushReplacementNamed(
                 context, AppRoutes.notifications),
           ),
+          const SizedBox(height: 6),
+          _SidebarItem(
+            icon: Icons.person_outline_rounded,
+            label: 'Mon profil',
+            selected: activeSection == NavSection.profile,
+            onTap: () =>
+                Navigator.pushReplacementNamed(context, AppRoutes.profile),
+          ),
           const Spacer(),
           const Divider(color: Colors.white12, height: 24),
           Row(
@@ -304,30 +313,32 @@ class _MobileBottomNav extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final centerSelected = activeSection == NavSection.missions ||
+        activeSection == NavSection.marketplace;
     final items = [
       (
         NavSection.dashboard,
-        Icons.home_rounded,
+        Icons.home_outlined,
         'Accueil',
         AppRoutes.dashboard
       ),
       (
-        NavSection.missions,
-        Icons.assignment_rounded,
-        'Missions',
-        AppRoutes.missions
+        NavSection.finances,
+        Icons.show_chart_rounded,
+        'Revenus',
+        AppRoutes.finances
       ),
       (
         NavSection.planning,
-        Icons.calendar_month_rounded,
+        Icons.calendar_month_outlined,
         'Planning',
         AppRoutes.planning
       ),
       (
-        NavSection.finances,
-        Icons.account_balance_wallet_rounded,
-        'Finances',
-        AppRoutes.finances
+        NavSection.profile,
+        Icons.person_outline_rounded,
+        'Profil',
+        AppRoutes.profile
       ),
     ];
 
@@ -337,65 +348,179 @@ class _MobileBottomNav extends StatelessWidget {
         border: const Border(top: BorderSide(color: AppColors.outlineSubtle)),
         boxShadow: [
           BoxShadow(
-            color: AppColors.primaryNavy.withValues(alpha: 0.06),
-            blurRadius: 16,
-            offset: const Offset(0, -4),
+            color: AppColors.primaryNavy.withValues(alpha: 0.08),
+            blurRadius: 18,
+            offset: const Offset(0, -5),
           ),
         ],
       ),
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
       child: SafeArea(
         top: false,
-        child: Row(
-          children: items.map((item) {
-            final isSelected = item.$1 == activeSection ||
-                (activeSection == NavSection.marketplace &&
-                    item.$1 == NavSection.missions);
-            return Expanded(
-              child: InkWell(
-                onTap: () => Navigator.pushReplacementNamed(context, item.$4),
-                borderRadius: BorderRadius.circular(AppRadius.md),
-                child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
-                  decoration: BoxDecoration(
-                    color: isSelected
-                        ? AppColors.aquaLight.withValues(alpha: 0.7)
-                        : Colors.transparent,
-                    borderRadius: BorderRadius.circular(AppRadius.md),
-                  ),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        item.$2,
-                        size: 22,
-                        color: isSelected
-                            ? AppColors.primaryNavy
-                            : AppColors.textSecondary,
+        child: SizedBox(
+          height: 66,
+          child: Stack(
+            children: [
+              Row(
+                children: [
+                  for (final item in items.take(2))
+                    Expanded(
+                      child: _MobileNavItem(
+                        icon: item.$2,
+                        label: item.$3,
+                        selected: activeSection == item.$1,
+                        onTap: () => Navigator.pushReplacementNamed(
+                          context,
+                          item.$4,
+                        ),
                       ),
-                      const SizedBox(height: 2),
-                      Text(
-                        item.$3,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                              color: isSelected
-                                  ? AppColors.primaryNavy
-                                  : AppColors.textSecondary,
-                              fontWeight: isSelected
-                                  ? FontWeight.w600
-                                  : FontWeight.w500,
+                    ),
+                  const Expanded(child: SizedBox()),
+                  for (final item in items.skip(2))
+                    Expanded(
+                      child: _MobileNavItem(
+                        icon: item.$2,
+                        label: item.$3,
+                        selected: activeSection == item.$1,
+                        onTap: () => Navigator.pushReplacementNamed(
+                          context,
+                          item.$4,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+              Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                child: Center(
+                  child: Tooltip(
+                    message: 'Mes missions',
+                    child: Material(
+                      color: AppColors.primaryNavy,
+                      shape: const CircleBorder(),
+                      elevation: centerSelected ? 8 : 5,
+                      shadowColor:
+                          AppColors.primaryNavy.withValues(alpha: 0.28),
+                      child: InkWell(
+                        onTap: () => Navigator.pushReplacementNamed(
+                          context,
+                          AppRoutes.missions,
+                        ),
+                        customBorder: const CircleBorder(),
+                        child: SizedBox(
+                          width: 52,
+                          height: 52,
+                          child: Center(
+                            child: CustomPaint(
+                              size: const Size(25, 25),
+                              painter: _SteeringWheelPainter(
+                                color: centerSelected
+                                    ? AppColors.aquaAccent
+                                    : Colors.white,
+                              ),
                             ),
+                          ),
+                        ),
                       ),
-                    ],
+                    ),
                   ),
                 ),
               ),
-            );
-          }).toList(),
+            ],
+          ),
         ),
       ),
     );
   }
+}
+
+class _MobileNavItem extends StatelessWidget {
+  const _MobileNavItem({
+    required this.icon,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = selected ? AppColors.aquaInk : AppColors.textSecondary;
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: label,
+      child: InkWell(
+        onTap: onTap,
+        child: SizedBox(
+          height: 66,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              Icon(icon, size: 21, color: color),
+              const SizedBox(height: 3),
+              Padding(
+                padding: const EdgeInsets.only(bottom: 7),
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                        color: color,
+                        fontSize: 10,
+                        fontWeight:
+                            selected ? FontWeight.w600 : FontWeight.w500,
+                      ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SteeringWheelPainter extends CustomPainter {
+  const _SteeringWheelPainter({required this.color});
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final stroke = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.2
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+    final center = Offset(size.width / 2, size.height / 2);
+    final radius = size.shortestSide * 0.42;
+    canvas.drawCircle(center, radius, stroke);
+    canvas.drawCircle(center, radius * 0.2, stroke);
+    canvas.drawLine(
+      Offset(center.dx, center.dy - radius * 0.8),
+      Offset(center.dx, center.dy - radius * 0.18),
+      stroke,
+    );
+    canvas.drawLine(
+      Offset(center.dx - radius * 0.75, center.dy + radius * 0.35),
+      Offset(center.dx - radius * 0.16, center.dy + radius * 0.05),
+      stroke,
+    );
+    canvas.drawLine(
+      Offset(center.dx + radius * 0.75, center.dy + radius * 0.35),
+      Offset(center.dx + radius * 0.16, center.dy + radius * 0.05),
+      stroke,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _SteeringWheelPainter oldDelegate) =>
+      color != oldDelegate.color;
 }

@@ -20,6 +20,7 @@ import 'screens/backend_data_screens.dart'
         DispatchProposalsScreen,
         FinancesScreen,
         PayoutRequestScreen;
+import 'screens/profile_screen.dart';
 import 'services/api_client.dart';
 
 void main() {
@@ -47,6 +48,7 @@ class RlAutoTechnicianApp extends StatelessWidget {
         AppRoutes.login: (_) => const LoginScreen(),
         AppRoutes.dashboard: (_) => DashboardScreen(),
         AppRoutes.missions: (_) => MissionsScreen(),
+        AppRoutes.profile: (_) => ProfileScreen(),
         AppRoutes.marketplace: (_) => MarketplaceScreen(),
         AppRoutes.missionDetail: (context) {
           final missionId = ModalRoute.of(context)?.settings.arguments;
