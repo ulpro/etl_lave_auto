@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'routes.dart';
 import 'theme/app_theme.dart';
+import 'screens/intro_screen.dart';
 import 'screens/login_screen.dart';
 import 'screens/dashboard_screen.dart';
 import 'screens/missions_screen.dart';
@@ -44,8 +45,9 @@ class RlAutoTechnicianApp extends StatelessWidget {
         value: AppTheme.systemUiOverlayStyle,
         child: child ?? const SizedBox.shrink(),
       ),
-      initialRoute: AppRoutes.login,
+      initialRoute: AppRoutes.intro,
       routes: {
+        AppRoutes.intro: (_) => const IntroScreen(),
         AppRoutes.login: (_) => const LoginScreen(),
         AppRoutes.dashboard: (_) => DashboardScreen(),
         AppRoutes.missions: (_) => MissionsScreen(),

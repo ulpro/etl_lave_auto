@@ -1,6 +1,7 @@
 class AppRoutes {
   AppRoutes._();
 
+  static const String intro = '/intro';
   static const String login = '/login';
   static const String dashboard = '/dashboard';
   static const String missions = '/missions';
