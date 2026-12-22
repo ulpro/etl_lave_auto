@@ -60,6 +60,24 @@ class ApiClient {
     await _tokenStore.write(_refreshTokenKey, refresh);
   }
 
+  Future<void> signOut() async {
+    final refresh = await _tokenStore.read(_refreshTokenKey);
+    if (refresh != null && refresh.isNotEmpty) {
+      try {
+        await _send(
+          'POST',
+          '/api/v1/auth/logout/',
+          body: {'refresh': refresh},
+          retryAfterRefresh: false,
+        );
+      } catch (_) {
+        // On nettoie la session locale même si le réseau est indisponible.
+      }
+    }
+    await _tokenStore.delete(_accessTokenKey);
+    await _tokenStore.delete(_refreshTokenKey);
+  }
+
   Future<Object?> requestPasswordReset({required String email}) async {
     final response = await _send(
       'POST',

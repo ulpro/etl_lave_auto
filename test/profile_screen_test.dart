@@ -4,13 +4,17 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:rl_auto_technician/screens/profile_screen.dart';
 import 'package:rl_auto_technician/services/api_client.dart';
+import 'package:rl_auto_technician/theme/app_theme.dart';
 
 void main() {
   testWidgets('affiche les informations reçues du profil connecté',
       (tester) async {
     final apiClient = _FakeProfileApi();
     await tester.pumpWidget(
-      MaterialApp(home: ProfileScreen(apiClient: apiClient)),
+      MaterialApp(
+        theme: AppTheme.lightTheme,
+        home: ProfileScreen(apiClient: apiClient),
+      ),
     );
     await tester.pumpAndSettle();
 
