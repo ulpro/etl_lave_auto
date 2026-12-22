@@ -191,9 +191,12 @@ class _LoginScreenState extends State<LoginScreen> {
               ),
             ),
             const SizedBox(height: 18),
-            Row(
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              runSpacing: 0,
               children: [
-                const Expanded(child: _FieldLabel('Mot de passe')),
+                const _FieldLabel('Mot de passe'),
                 TextButton(
                   onPressed: _isSubmitting ? null : _requestPasswordReset,
                   style: TextButton.styleFrom(
@@ -247,50 +250,40 @@ class _LoginScreenState extends State<LoginScreen> {
               _ErrorBanner(message: _errorMessage!),
             ],
             const SizedBox(height: 24),
-            SizedBox(
-              height: 54,
-              child: ElevatedButton(
-                onPressed: _isSubmitting ? null : _submit,
-                style: ElevatedButton.styleFrom(
-                  minimumSize: const Size(double.infinity, 54),
-                  disabledBackgroundColor:
-                      AppColors.primaryNavy.withValues(alpha: 0.85),
-                  disabledForegroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(AppRadius.md),
-                  ),
+            ElevatedButton(
+              onPressed: _isSubmitting ? null : _submit,
+              style: ElevatedButton.styleFrom(
+                minimumSize: const Size(double.infinity, 54),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                disabledBackgroundColor:
+                    AppColors.primaryNavy.withValues(alpha: 0.85),
+                disabledForegroundColor: Colors.white,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(AppRadius.md),
                 ),
-                child: _isSubmitting
-                    ? const Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          SizedBox(
-                            width: 18,
-                            height: 18,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: AppColors.aquaAccent,
-                            ),
-                          ),
-                          SizedBox(width: 12),
-                          Text('Connexion…'),
-                        ],
-                      )
-                    : const Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text('Se connecter'),
-                          SizedBox(width: 8),
-                          Icon(
-                            Icons.arrow_forward_rounded,
-                            size: 20,
+              ),
+              child: _isSubmitting
+                  ? const Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
                             color: AppColors.aquaAccent,
                           ),
-                        ],
-                      ),
-              ),
+                        ),
+                        SizedBox(width: 12),
+                        Flexible(child: Text('Connexion…')),
+                      ],
+                    )
+                  : const Text(
+                      'Se connecter',
+                      textAlign: TextAlign.center,
+                    ),
             ),
             const SizedBox(height: 18),
             Row(
@@ -331,12 +324,13 @@ class _LoginScreenState extends State<LoginScreen> {
               color: AppColors.aquaLight,
               borderRadius: BorderRadius.circular(AppRadius.full),
             ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
+            child: Wrap(
+              alignment: WrapAlignment.center,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 6,
               children: [
                 const Icon(Icons.badge_outlined,
                     size: 14, color: AppColors.aquaInk),
-                const SizedBox(width: 6),
                 Text(
                   'Espace technicien',
                   style: textTheme.labelSmall?.copyWith(
@@ -665,7 +659,8 @@ class _BrandPanel extends StatelessWidget {
                         const SizedBox(height: 12),
                         const _BrandBullet(
                           icon: Icons.photo_camera_outlined,
-                          text: 'Inspection, photos terrain et contrôle qualité',
+                          text:
+                              'Inspection, photos terrain et contrôle qualité',
                         ),
                         const SizedBox(height: 12),
                         const _BrandBullet(
