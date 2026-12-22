@@ -58,9 +58,12 @@ class RealtimeService {
     try {
       final decoded = jsonDecode(message as String);
       if (decoded is Map<String, dynamic>) {
+        if (decoded['type'] == 'pong') return;
         _events.add(decoded);
       } else if (decoded is Map) {
-        _events.add(decoded.cast<String, dynamic>());
+        final mapped = decoded.cast<String, dynamic>();
+        if (mapped['type'] == 'pong') return;
+        _events.add(mapped);
       }
     } catch (_) {
       return;
@@ -76,8 +79,17 @@ class RealtimeService {
     _channel = null;
     _reconnectTimer?.cancel();
     _reconnectTimer = Timer(const Duration(seconds: 5), () {
-      unawaited(connect());
+      unawaited(_refreshAndConnect());
     });
+  }
+
+  Future<void> _refreshAndConnect() async {
+    try {
+      await _apiClient.refreshAccessToken();
+    } catch (_) {
+      // Continuer avec le jeton actuel si le refresh échoue hors ligne
+    }
+    await connect();
   }
 
   Future<void> disconnect({bool suppressReconnect = true}) async {

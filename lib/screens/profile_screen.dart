@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../routes.dart';
 import '../services/api_client.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_shell.dart';
@@ -190,6 +191,31 @@ class _ProfileScreenState extends State<ProfileScreen> {
               icon: Icons.phone_outlined,
               label: 'Téléphone',
               value: phone ?? 'Non renseigné',
+            ),
+            const SizedBox(height: 12),
+            const Divider(height: 1),
+            const SizedBox(height: 8),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(
+                Icons.folder_shared_outlined,
+                color: AppColors.aquaInk,
+              ),
+              title: Text(
+                'Mes documents',
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
+              ),
+              subtitle: Text(
+                'Permis de conduire, assurance et pièces justificatives',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+              trailing: const Icon(
+                Icons.chevron_right_rounded,
+                color: AppColors.textSecondary,
+              ),
+              onTap: () => Navigator.pushNamed(context, AppRoutes.documents),
             ),
           ],
         ),

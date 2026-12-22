@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
 import '../routes.dart';
 import '../services/api_client.dart';
@@ -10,7 +11,14 @@ import '../theme/app_theme.dart';
 import '../widgets/app_shell.dart';
 
 class MissionExecutionScreen extends StatefulWidget {
-  const MissionExecutionScreen({super.key});
+  const MissionExecutionScreen({
+    super.key,
+    this.missionId,
+    this.apiClient,
+  });
+
+  final String? missionId;
+  final ApiClient? apiClient;
 
   @override
   State<MissionExecutionScreen> createState() => _MissionExecutionScreenState();
@@ -18,6 +26,15 @@ class MissionExecutionScreen extends StatefulWidget {
 
 class _MissionExecutionScreenState extends State<MissionExecutionScreen> {
   final _checks = [true, false, false];
+  static const _statusOrder = [
+    'ASSIGNEE',
+    'EN_ROUTE',
+    'SUR_PLACE',
+    'INSPECTION',
+    'EN_COURS',
+    'CONTROLE_QUALITE',
+    'TERMINEE',
+  ];
   static const _steps = [
     'Assignée',
     'En route',
@@ -28,6 +45,193 @@ class _MissionExecutionScreenState extends State<MissionExecutionScreen> {
     'Terminée',
   ];
 
+  Map<String, dynamic>? _mission;
+  bool _loading = false;
+  bool _updating = false;
+  String? _error;
+
+  ApiClient get _api => widget.apiClient ?? ApiClient.instance;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.missionId != null && widget.missionId!.isNotEmpty) {
+      _loadMission();
+    }
+  }
+
+  Future<void> _loadMission() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final data = await _api.getJson(
+        '/api/v1/technician/missions/${Uri.encodeComponent(widget.missionId!)}/',
+      );
+      if (!mounted) return;
+      if (data is Map<String, dynamic>) {
+        setState(() => _mission = data);
+      }
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() => _error = e.message);
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  String get _currentStatus {
+    final raw = _mission?['status']?.toString().toUpperCase().trim();
+    if (raw != null && _statusOrder.contains(raw)) return raw;
+    return 'EN_ROUTE';
+  }
+
+  int get _currentStepIndex {
+    final idx = _statusOrder.indexOf(_currentStatus);
+    return idx >= 0 ? idx : 1;
+  }
+
+  String? get _nextStatus {
+    final idx = _currentStepIndex;
+    if (idx + 1 < _statusOrder.length) return _statusOrder[idx + 1];
+    return null;
+  }
+
+  String get _primaryActionLabel {
+    switch (_currentStatus) {
+      case 'ASSIGNEE':
+        return 'Démarrer le trajet (En route)';
+      case 'EN_ROUTE':
+        return 'Confirmer mon arrivée';
+      case 'SUR_PLACE':
+        return 'Démarrer l’inspection';
+      case 'INSPECTION':
+        return 'Démarrer le lavage';
+      case 'EN_COURS':
+        return 'Passer au contrôle qualité';
+      case 'CONTROLE_QUALITE':
+        return 'Ouvrir le contrôle qualité';
+      case 'TERMINEE':
+        return 'Mission terminée';
+      default:
+        return 'Confirmer mon arrivée';
+    }
+  }
+
+  Future<void> _handlePrimaryAction() async {
+    final missionId = widget.missionId;
+    if (missionId == null || missionId.isEmpty) {
+      Navigator.pushNamed(context, AppRoutes.vehicleInspection);
+      return;
+    }
+
+    if (_currentStatus == 'TERMINEE') {
+      Navigator.maybePop(context);
+      return;
+    }
+
+    if (_currentStatus == 'CONTROLE_QUALITE') {
+      Navigator.pushNamed(
+        context,
+        AppRoutes.qualityControl,
+        arguments: missionId,
+      );
+      return;
+    }
+
+    final next = _nextStatus;
+    if (next == null) return;
+
+    setState(() => _updating = true);
+    try {
+      final updated = await _api.postJson(
+        '/api/v1/technician/missions/${Uri.encodeComponent(missionId)}/status/',
+        body: {'status': next},
+      );
+      if (!mounted) return;
+      if (updated is Map<String, dynamic>) {
+        setState(() => _mission = updated);
+      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Statut mis à jour : ${_steps[_statusOrder.indexOf(next)]}'),
+        ),
+      );
+      if (next == 'INSPECTION') {
+        Navigator.pushNamed(
+          context,
+          AppRoutes.vehicleInspection,
+          arguments: missionId,
+        );
+      } else if (next == 'EN_COURS') {
+        Navigator.pushNamed(
+          context,
+          AppRoutes.fieldPhotos,
+          arguments: missionId,
+        );
+      } else if (next == 'CONTROLE_QUALITE') {
+        Navigator.pushNamed(
+          context,
+          AppRoutes.qualityControl,
+          arguments: missionId,
+        );
+      }
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Erreur de mise à jour : ${e.message}')),
+      );
+    } finally {
+      if (mounted) setState(() => _updating = false);
+    }
+  }
+
+  String _missionSubtitle() {
+    final ref = _mission?['bookingReference']?.toString() ??
+        _mission?['id']?.toString() ??
+        widget.missionId;
+    return (ref != null && ref.isNotEmpty) ? ref : 'RL-2026-0842';
+  }
+
+  String _clientLabel() {
+    final client = _mission?['client'];
+    if (client is Map<String, dynamic>) {
+      final full =
+          '${client['firstName'] ?? ''} ${client['lastName'] ?? ''}'.trim();
+      if (full.isNotEmpty) return 'Client · $full';
+    }
+    return 'Client · Sophie Martin';
+  }
+
+  String _vehicleLabel() {
+    final vehicle = _mission?['vehicle'];
+    if (vehicle is Map<String, dynamic>) {
+      final label = '${vehicle['brand'] ?? ''} ${vehicle['model'] ?? ''}'.trim();
+      if (label.isNotEmpty) return 'Véhicule · $label';
+    }
+    return 'Véhicule · BMW Série 3';
+  }
+
+  String _addressLabel() {
+    final addr = _mission?['address'];
+    if (addr is Map<String, dynamic>) {
+      final parts = [
+        addr['street']?.toString() ?? '',
+        addr['city']?.toString() ?? '',
+        addr['province']?.toString() ?? '',
+      ].where((p) => p.trim().isNotEmpty).toList();
+      if (parts.isNotEmpty) return parts.join(', ');
+    }
+    return '1420 Rue Sherbrooke Ouest, Montréal, QC';
+  }
+
+  String _durationLabel() {
+    final dur = _mission?['totalDuration']?.toString();
+    if (dur != null && dur.isNotEmpty) return 'Durée estimée · $dur';
+    return 'Durée estimée · 90 minutes';
+  }
+
   @override
   Widget build(BuildContext context) {
     final wide = MediaQuery.sizeOf(context).width >= 900;
@@ -35,184 +239,260 @@ class _MissionExecutionScreenState extends State<MissionExecutionScreen> {
       activeSection: NavSection.missions,
       showBottomNav: false,
       bottomFooter: _ActionFooter(
-        label: 'Confirmer mon arrivée',
-        onPressed: () =>
-            Navigator.pushNamed(context, AppRoutes.vehicleInspection),
+        label: _updating ? 'Mise à jour...' : _primaryActionLabel,
+        onPressed: _updating ? () {} : _handlePrimaryAction,
       ),
-      child: ListView(
-        padding: EdgeInsets.all(wide ? 32 : 20),
-        children: [
-          const _ScreenHeading(
-              title: 'Exécution de mission', subtitle: 'RL-2026-0842'),
-          const SizedBox(height: 20),
-          Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 1120),
-              child: wide
-                  ? Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                          Expanded(flex: 7, child: _executionSummary(context)),
-                          const SizedBox(width: 20),
-                          Expanded(flex: 5, child: _progressAndChecks(context)),
-                        ])
-                  : Column(children: [
-                      _executionSummary(context),
-                      const SizedBox(height: 16),
-                      _progressAndChecks(context),
-                    ]),
+      child: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : ListView(
+              padding: EdgeInsets.all(wide ? 32 : 20),
+              children: [
+                _ScreenHeading(
+                  title: 'Exécution de mission',
+                  subtitle: _missionSubtitle(),
+                ),
+                if (_error != null) ...[
+                  const SizedBox(height: 12),
+                  Card(
+                    color: AppColors.errorLight,
+                    child: ListTile(
+                      leading: const Icon(Icons.error_outline,
+                          color: AppColors.error),
+                      title: Text(_error!),
+                      trailing: TextButton(
+                        onPressed: _loadMission,
+                        child: const Text('Réessayer'),
+                      ),
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 20),
+                Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 1120),
+                    child: wide
+                        ? Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                                Expanded(
+                                    flex: 7, child: _executionSummary(context)),
+                                const SizedBox(width: 20),
+                                Expanded(
+                                    flex: 5,
+                                    child: _progressAndChecks(context)),
+                              ])
+                        : Column(children: [
+                            _executionSummary(context),
+                            const SizedBox(height: 16),
+                            _progressAndChecks(context),
+                          ]),
+                  ),
+                ),
+              ],
             ),
-          ),
-        ],
-      ),
     );
   }
 
-  Widget _executionSummary(BuildContext context) => Column(
-        children: [
-          Card(
-            color: AppColors.primaryNavy,
-            child: Padding(
-              padding: const EdgeInsets.all(18),
-              child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(children: [
-                      const Icon(Icons.near_me, color: AppColors.aquaAccent),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Text('Vous êtes en route',
-                            style: Theme.of(context)
-                                .textTheme
-                                .titleMedium
-                                ?.copyWith(color: Colors.white)),
-                      ),
-                      const Chip(label: Text('12 min')),
-                    ]),
-                    const SizedBox(height: 14),
-                    const _InfoLine(Icons.location_on_outlined,
-                        '1420 Rue Sherbrooke Ouest, Montréal, QC',
-                        light: true),
-                    const SizedBox(height: 8),
-                    const _InfoLine(
-                        Icons.schedule, 'Arrivée estimée : 10:22 (4,2 km)',
-                        light: true),
+  Widget _executionSummary(BuildContext context) {
+    final currentLabel = _steps[_currentStepIndex];
+    final missionId = widget.missionId;
+    return Column(
+      children: [
+        Card(
+          color: AppColors.primaryNavy,
+          child: Padding(
+            padding: const EdgeInsets.all(18),
+            child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(children: [
+                    const Icon(Icons.near_me, color: AppColors.aquaAccent),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text('Étape active : $currentLabel',
+                          style: Theme.of(context)
+                              .textTheme
+                              .titleMedium
+                              ?.copyWith(color: Colors.white)),
+                    ),
+                    Chip(label: Text('${((_currentStepIndex + 1) / _steps.length * 100).round()} %')),
                   ]),
-            ),
+                  const SizedBox(height: 14),
+                  _InfoLine(Icons.location_on_outlined, _addressLabel(),
+                      light: true),
+                  const SizedBox(height: 8),
+                  _InfoLine(
+                    Icons.schedule,
+                    _mission?['serviceName']?.toString() ??
+                        'Arrivée estimée : 10:22 (4,2 km)',
+                    light: true,
+                  ),
+                ]),
           ),
-          const SizedBox(height: 16),
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(18),
-              child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text('Résumé',
-                              style: Theme.of(context).textTheme.titleMedium),
-                          const Text('10:30 · 90 min',
-                              style: TextStyle(color: AppColors.aquaInk)),
-                        ]),
+        ),
+        const SizedBox(height: 16),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(18),
+            child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text('Résumé',
+                            style: Theme.of(context).textTheme.titleMedium),
+                        Text(
+                          _mission?['totalDuration']?.toString() ??
+                              '10:30 · 90 min',
+                          style: const TextStyle(color: AppColors.aquaInk),
+                        ),
+                      ]),
+                  const SizedBox(height: 12),
+                  _InfoLine(Icons.person_outline, _clientLabel()),
+                  _InfoLine(Icons.directions_car_outlined, _vehicleLabel()),
+                  _InfoLine(Icons.location_on_outlined, _addressLabel()),
+                  _InfoLine(Icons.timer_outlined, _durationLabel()),
+                  if (missionId != null && missionId.isNotEmpty) ...[
+                    const SizedBox(height: 14),
+                    const Divider(height: 1),
                     const SizedBox(height: 12),
-                    const _InfoLine(
-                        Icons.person_outline, 'Client · Sophie Martin'),
-                    const _InfoLine(Icons.directions_car_outlined,
-                        'Véhicule · BMW Série 3'),
-                    const _InfoLine(Icons.location_on_outlined,
-                        'Secteur · Montréal, Québec'),
-                    const _InfoLine(
-                        Icons.timer_outlined, 'Durée estimée · 90 minutes'),
-                  ]),
-            ),
-          ),
-        ],
-      );
-
-  Widget _progressAndChecks(BuildContext context) => Column(
-        children: [
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(18),
-              child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text('Progression',
-                              style: Theme.of(context).textTheme.titleMedium),
-                          const Text('28 %'),
-                        ]),
-                    const SizedBox(height: 10),
-                    const LinearProgressIndicator(
-                        value: 0.28, color: AppColors.aquaAccent),
-                    const SizedBox(height: 14),
-                    for (var i = 0; i < _steps.length; i++)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 5),
-                        child: Row(children: [
-                          Icon(
-                            i == 0
-                                ? Icons.check_circle
-                                : (i == 1
-                                    ? Icons.radio_button_checked
-                                    : Icons.circle_outlined),
-                            size: 20,
-                            color:
-                                i < 2 ? AppColors.aquaInk : AppColors.outline,
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        OutlinedButton.icon(
+                          onPressed: () => Navigator.pushNamed(
+                            context,
+                            AppRoutes.vehicleInspection,
+                            arguments: missionId,
                           ),
-                          const SizedBox(width: 10),
-                          Text(_steps[i],
-                              style: TextStyle(
-                                  color: i == 1
-                                      ? AppColors.primaryNavy
-                                      : AppColors.textSecondary,
-                                  fontWeight: i == 1
-                                      ? FontWeight.w600
-                                      : FontWeight.normal)),
-                        ]),
-                      ),
-                  ]),
-            ),
+                          icon: const Icon(Icons.fact_check_outlined, size: 18),
+                          label: const Text('Inspection'),
+                        ),
+                        OutlinedButton.icon(
+                          onPressed: () => Navigator.pushNamed(
+                            context,
+                            AppRoutes.fieldPhotos,
+                            arguments: missionId,
+                          ),
+                          icon: const Icon(Icons.photo_camera_outlined, size: 18),
+                          label: const Text('Photos terrain'),
+                        ),
+                        OutlinedButton.icon(
+                          onPressed: () => Navigator.pushNamed(
+                            context,
+                            AppRoutes.qualityControl,
+                            arguments: missionId,
+                          ),
+                          icon: const Icon(Icons.verified_outlined, size: 18),
+                          label: const Text('Contrôle qualité'),
+                        ),
+                      ],
+                    ),
+                  ],
+                ]),
           ),
-          const SizedBox(height: 16),
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(18),
-              child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('Liste de contrôle',
-                        style: Theme.of(context).textTheme.titleMedium),
-                    CheckboxListTile(
-                      contentPadding: EdgeInsets.zero,
-                      value: _checks[0],
-                      title: const Text('Équipement et produits vérifiés'),
-                      onChanged: (v) => setState(() => _checks[0] = v ?? false),
+        ),
+      ],
+    );
+  }
+
+  Widget _progressAndChecks(BuildContext context) {
+    final stepIndex = _currentStepIndex;
+    final progress = (stepIndex + 1) / _steps.length;
+    return Column(
+      children: [
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(18),
+            child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text('Progression',
+                            style: Theme.of(context).textTheme.titleMedium),
+                        Text('${(progress * 100).round()} %'),
+                      ]),
+                  const SizedBox(height: 10),
+                  LinearProgressIndicator(
+                      value: progress, color: AppColors.aquaAccent),
+                  const SizedBox(height: 14),
+                  for (var i = 0; i < _steps.length; i++)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 5),
+                      child: Row(children: [
+                        Icon(
+                          i < stepIndex
+                              ? Icons.check_circle
+                              : (i == stepIndex
+                                  ? Icons.radio_button_checked
+                                  : Icons.circle_outlined),
+                          size: 20,
+                          color: i <= stepIndex
+                              ? AppColors.aquaInk
+                              : AppColors.outline,
+                        ),
+                        const SizedBox(width: 10),
+                        Text(_steps[i],
+                            style: TextStyle(
+                                color: i == stepIndex
+                                    ? AppColors.primaryNavy
+                                    : AppColors.textSecondary,
+                                fontWeight: i == stepIndex
+                                    ? FontWeight.w600
+                                    : FontWeight.normal)),
+                      ]),
                     ),
-                    CheckboxListTile(
-                      contentPadding: EdgeInsets.zero,
-                      value: _checks[1],
-                      title: const Text('Client prévenu de mon arrivée'),
-                      onChanged: (v) => setState(() => _checks[1] = v ?? false),
-                    ),
-                    CheckboxListTile(
-                      contentPadding: EdgeInsets.zero,
-                      value: _checks[2],
-                      title: const Text('Accès stationnement B2 confirmé'),
-                      onChanged: (v) => setState(() => _checks[2] = v ?? false),
-                    ),
-                  ]),
-            ),
+                ]),
           ),
-        ],
-      );
+        ),
+        const SizedBox(height: 16),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(18),
+            child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Liste de contrôle',
+                      style: Theme.of(context).textTheme.titleMedium),
+                  CheckboxListTile(
+                    contentPadding: EdgeInsets.zero,
+                    value: _checks[0],
+                    title: const Text('Équipement et produits vérifiés'),
+                    onChanged: (v) => setState(() => _checks[0] = v ?? false),
+                  ),
+                  CheckboxListTile(
+                    contentPadding: EdgeInsets.zero,
+                    value: _checks[1],
+                    title: const Text('Client prévenu de mon arrivée'),
+                    onChanged: (v) => setState(() => _checks[1] = v ?? false),
+                  ),
+                  CheckboxListTile(
+                    contentPadding: EdgeInsets.zero,
+                    value: _checks[2],
+                    title: const Text('Accès stationnement confirmé'),
+                    onChanged: (v) => setState(() => _checks[2] = v ?? false),
+                  ),
+                ]),
+          ),
+        ),
+      ],
+    );
+  }
 }
 
 class VehicleInspectionScreen extends StatefulWidget {
-  const VehicleInspectionScreen({super.key});
+  const VehicleInspectionScreen({
+    super.key,
+    this.missionId,
+    this.apiClient,
+  });
+
+  final String? missionId;
+  final ApiClient? apiClient;
 
   @override
   State<VehicleInspectionScreen> createState() =>
@@ -267,13 +547,37 @@ class _VehicleInspectionScreenState extends State<VehicleInspectionScreen> {
       showBottomNav: false,
       bottomFooter: _ActionFooter(
         label: 'Valider l’inspection',
-        onPressed: () => Navigator.pushNamed(context, AppRoutes.fieldPhotos),
+        onPressed: () async {
+          final missionId = widget.missionId;
+          if (missionId != null && missionId.isNotEmpty) {
+            final api = widget.apiClient ?? ApiClient.instance;
+            try {
+              await api.postJson(
+                '/api/v1/technician/missions/${Uri.encodeComponent(missionId)}/status/',
+                body: {
+                  'status': 'EN_COURS',
+                  'comment': _notes.text.trim(),
+                },
+              );
+            } on ApiException {
+              // Mission peut déjà être en cours ; on poursuit vers les photos.
+            }
+          }
+          if (!context.mounted) return;
+          Navigator.pushNamed(
+            context,
+            AppRoutes.fieldPhotos,
+            arguments: widget.missionId,
+          );
+        },
       ),
       child: ListView(
         padding: EdgeInsets.all(wide ? 32 : 20),
         children: [
-          const _ScreenHeading(
-              title: 'Inspection du véhicule', subtitle: 'RL-2026-0842'),
+          _ScreenHeading(
+            title: 'Inspection du véhicule',
+            subtitle: widget.missionId ?? 'RL-2026-0842',
+          ),
           const SizedBox(height: 18),
           Center(
             child: ConstrainedBox(
@@ -339,7 +643,10 @@ class _VehicleInspectionScreenState extends State<VehicleInspectionScreen> {
                           const SizedBox(height: 12),
                           OutlinedButton.icon(
                             onPressed: () => Navigator.pushNamed(
-                                context, AppRoutes.fieldPhotos),
+                              context,
+                              AppRoutes.fieldPhotos,
+                              arguments: widget.missionId,
+                            ),
                             icon: const Icon(Icons.add_a_photo_outlined),
                             label: const Text('Ajouter une photo'),
                           ),
@@ -410,9 +717,16 @@ class _VehicleInspectionScreenState extends State<VehicleInspectionScreen> {
 }
 
 class FieldPhotosScreen extends StatefulWidget {
-  const FieldPhotosScreen({super.key, this.pickImage});
+  const FieldPhotosScreen({
+    super.key,
+    this.pickImage,
+    this.missionId,
+    this.apiClient,
+  });
 
   final Future<XFile?> Function(ImageSource source)? pickImage;
+  final String? missionId;
+  final ApiClient? apiClient;
 
   @override
   State<FieldPhotosScreen> createState() => _FieldPhotosScreenState();
@@ -442,6 +756,70 @@ class _FieldPhotosScreenState extends State<FieldPhotosScreen> {
 
   final _picker = ImagePicker();
   final _photos = <_FieldPhoto>[];
+  final _notesController = TextEditingController();
+  bool _loadingRemote = false;
+  bool _uploading = false;
+
+  ApiClient get _api => widget.apiClient ?? ApiClient.instance;
+  bool get _isRemote =>
+      widget.missionId != null && widget.missionId!.trim().isNotEmpty;
+
+  @override
+  void initState() {
+    super.initState();
+    if (_isRemote) {
+      _loadRemotePhotos();
+    }
+  }
+
+  @override
+  void dispose() {
+    _notesController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadRemotePhotos() async {
+    setState(() => _loadingRemote = true);
+    try {
+      final response = await _api.getJson(
+        '/api/v1/technician/missions/${Uri.encodeComponent(widget.missionId!)}/photos/',
+      );
+      if (!mounted) return;
+      final list = response is List ? response : const <Object?>[];
+      final loaded = <_FieldPhoto>[];
+      for (final item in list) {
+        if (item is Map<String, dynamic>) {
+          final rawType =
+              (item['photoType'] ?? item['photo_type'] ?? 'BEFORE')
+                  .toString()
+                  .toLowerCase();
+          final category = (rawType == 'inspection' || rawType == 'after')
+              ? rawType
+              : 'before';
+          loaded.add(
+            _FieldPhoto(
+              category: category,
+              id: item['id']?.toString(),
+              imageUrl: (item['imagePath'] ?? item['image_path'])?.toString(),
+              label: item['label']?.toString(),
+            ),
+          );
+        }
+      }
+      setState(() {
+        _photos
+          ..clear()
+          ..addAll(loaded);
+      });
+    } on ApiException catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Impossible de charger les photos : ${error.message}')),
+      );
+    } finally {
+      if (mounted) setState(() => _loadingRemote = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -459,8 +837,8 @@ class _FieldPhotosScreenState extends State<FieldPhotosScreen> {
               .toList(),
           onTakeCamera: () => _addPhoto(category.id, ImageSource.camera),
           onPickGallery: () => _addPhoto(category.id, ImageSource.gallery),
-          onRemovePhoto: (index) => setState(() => _photos.removeAt(index)),
-          onPreviewPhoto: (bytes) => _showPhotoPreview(context, bytes),
+          onRemovePhoto: _removePhoto,
+          onPreviewPhoto: (photo) => _showPhotoPreview(context, photo),
         ),
       Card(
         child: Padding(
@@ -473,10 +851,11 @@ class _FieldPhotosScreenState extends State<FieldPhotosScreen> {
                 style: Theme.of(context).textTheme.titleMedium,
               ),
               const SizedBox(height: 8),
-              const TextField(
+              TextField(
+                controller: _notesController,
                 minLines: 3,
                 maxLines: 5,
-                decoration: InputDecoration(
+                decoration: const InputDecoration(
                   hintText:
                       'Ex. : légère éraflure sur le pare-chocs arrière droit.',
                   alignLabelWithHint: true,
@@ -498,7 +877,11 @@ class _FieldPhotosScreenState extends State<FieldPhotosScreen> {
       showBottomNav: false,
       bottomFooter: _ActionFooter(
         label: 'Continuer vers le contrôle qualité',
-        onPressed: () => Navigator.pushNamed(context, AppRoutes.qualityControl),
+        onPressed: () => Navigator.pushNamed(
+          context,
+          AppRoutes.qualityControl,
+          arguments: widget.missionId,
+        ),
       ),
       child: ListView(
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
@@ -506,8 +889,13 @@ class _FieldPhotosScreenState extends State<FieldPhotosScreen> {
         children: [
           _ScreenHeading(
             title: 'Photos terrain',
-            subtitle: 'RL-2026-0842 · ${_photos.length} photo(s)',
+            subtitle:
+                '${widget.missionId ?? 'RL-2026-0842'} · ${_photos.length} photo(s)',
           ),
+          if (_loadingRemote || _uploading) ...[
+            const SizedBox(height: 10),
+            const LinearProgressIndicator(color: AppColors.aquaAccent),
+          ],
           const SizedBox(height: 18),
           Center(
             child: ConstrainedBox(
@@ -552,13 +940,23 @@ class _FieldPhotosScreenState extends State<FieldPhotosScreen> {
           Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 1120),
-              child: const Card(
+              child: Card(
                 child: ListTile(
-                  leading: Icon(Icons.cloud_upload_outlined),
-                  title: Text('Photos non synchronisées'),
+                  leading: Icon(
+                    _isRemote
+                        ? Icons.cloud_done_outlined
+                        : Icons.cloud_upload_outlined,
+                    color: _isRemote ? AppColors.success : AppColors.aquaInk,
+                  ),
+                  title: Text(
+                    _isRemote
+                        ? 'Synchronisation serveur active'
+                        : 'Aperçu local des photos',
+                  ),
                   subtitle: Text(
-                    'Le serveur accepte uniquement des liens Google Drive et ne documente pas le format des liens. '
-                    'Les photos restent sur cet appareil.',
+                    _isRemote
+                        ? 'Chaque photo prise ou sélectionnée est téléversée automatiquement vers le stockage RL Auto (Google Drive / S3).'
+                        : 'Ouvrez cette page depuis une mission assignée pour synchroniser les photos avec le serveur.',
                   ),
                 ),
               ),
@@ -577,16 +975,89 @@ class _FieldPhotosScreenState extends State<FieldPhotosScreen> {
 
       final bytes = await photo.readAsBytes();
       if (!mounted) return;
-      setState(() => _photos.add(_FieldPhoto(category, bytes)));
+
+      if (!_isRemote) {
+        setState(() => _photos.add(_FieldPhoto(category: category, bytes: bytes)));
+        return;
+      }
+
+      setState(() => _uploading = true);
+      final apiType = category.toUpperCase();
+      final filename = photo.name.isNotEmpty
+          ? photo.name
+          : '${category}_${DateTime.now().millisecondsSinceEpoch}.jpg';
+      final response = await _api.postMultipart(
+        '/api/v1/technician/missions/${Uri.encodeComponent(widget.missionId!)}/photos/',
+        fields: {
+          'photoType': apiType,
+          'label': _notesController.text.trim().isNotEmpty
+              ? _notesController.text.trim()
+              : filename,
+        },
+        files: [
+          http.MultipartFile.fromBytes('file', bytes, filename: filename),
+        ],
+      );
+      if (!mounted) return;
+
+      Map<String, dynamic>? created;
+      if (response is List && response.isNotEmpty && response.first is Map<String, dynamic>) {
+        created = response.first as Map<String, dynamic>;
+      } else if (response is Map<String, dynamic>) {
+        created = response;
+      }
+
+      setState(() {
+        _photos.add(
+          _FieldPhoto(
+            category: category,
+            bytes: bytes,
+            id: created?['id']?.toString(),
+            imageUrl:
+                (created?['imagePath'] ?? created?['image_path'])?.toString(),
+            label: created?['label']?.toString() ?? filename,
+          ),
+        );
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Photo téléversée avec succès.')),
+      );
+    } on ApiException catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Échec du téléversement : ${error.message}')),
+      );
     } on Exception catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Impossible d’ajouter la photo : $error')),
       );
+    } finally {
+      if (mounted) setState(() => _uploading = false);
     }
   }
 
-  void _showPhotoPreview(BuildContext context, Uint8List bytes) {
+  Future<void> _removePhoto(int index) async {
+    if (index < 0 || index >= _photos.length) return;
+    final photo = _photos[index];
+    if (_isRemote && photo.id != null && photo.id!.isNotEmpty) {
+      try {
+        await _api.deleteJson(
+          '/api/v1/technician/missions/${Uri.encodeComponent(widget.missionId!)}/photos/${Uri.encodeComponent(photo.id!)}/',
+        );
+      } on ApiException catch (error) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Suppression impossible : ${error.message}')),
+        );
+        return;
+      }
+    }
+    if (!mounted) return;
+    setState(() => _photos.removeAt(index));
+  }
+
+  void _showPhotoPreview(BuildContext context, _FieldPhoto photo) {
     showDialog<void>(
       context: context,
       builder: (dialogContext) => Dialog(
@@ -597,7 +1068,30 @@ class _FieldPhotosScreenState extends State<FieldPhotosScreen> {
             InteractiveViewer(
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(AppRadius.lg),
-                child: Image.memory(bytes, fit: BoxFit.contain),
+                child: photo.bytes != null
+                    ? Image.memory(photo.bytes!, fit: BoxFit.contain)
+                    : (photo.imageUrl != null && photo.imageUrl!.isNotEmpty)
+                        ? Image.network(
+                            photo.imageUrl!,
+                            fit: BoxFit.contain,
+                            errorBuilder: (_, __, ___) => Padding(
+                              padding: const EdgeInsets.all(32),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Icon(Icons.cloud_done_outlined,
+                                      size: 48, color: AppColors.aquaAccent),
+                                  const SizedBox(height: 12),
+                                  Text(
+                                    photo.label ?? 'Photo enregistrée sur le serveur',
+                                    style: const TextStyle(color: Colors.white),
+                                    textAlign: TextAlign.center,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          )
+                        : const SizedBox(height: 200, width: 200),
               ),
             ),
             Positioned(
@@ -621,14 +1115,30 @@ class _FieldPhotosScreenState extends State<FieldPhotosScreen> {
 }
 
 class _FieldPhoto {
-  const _FieldPhoto(this.category, this.bytes);
+  const _FieldPhoto({
+    required this.category,
+    this.bytes,
+    this.id,
+    this.imageUrl,
+    this.label,
+  });
 
   final String category;
-  final Uint8List bytes;
+  final Uint8List? bytes;
+  final String? id;
+  final String? imageUrl;
+  final String? label;
 }
 
 class QualityControlScreen extends StatefulWidget {
-  const QualityControlScreen({super.key});
+  const QualityControlScreen({
+    super.key,
+    this.missionId,
+    this.apiClient,
+  });
+
+  final String? missionId;
+  final ApiClient? apiClient;
 
   @override
   State<QualityControlScreen> createState() => _QualityControlScreenState();
@@ -672,11 +1182,92 @@ class _QualityControlScreenState extends State<QualityControlScreen> {
     'Aucun équipement oublié',
   };
   final _comments = TextEditingController();
+  bool _submitting = false;
+
+  ApiClient get _api => widget.apiClient ?? ApiClient.instance;
+  bool get _isRemote =>
+      widget.missionId != null && widget.missionId!.trim().isNotEmpty;
 
   @override
   void dispose() {
     _comments.dispose();
     super.dispose();
+  }
+
+  Future<void> _submitQualityAndClose(int total) async {
+    if (!_isRemote) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Ouvrez le contrôle qualité depuis une mission active pour la clôturer.'),
+        ),
+      );
+      return;
+    }
+
+    setState(() => _submitting = true);
+    final missionId = widget.missionId!;
+    final encodedId = Uri.encodeComponent(missionId);
+    try {
+      await _api.postJson(
+        '/api/v1/technician/missions/$encodedId/quality/',
+        body: {
+          'exterior_clean': _checked.contains('Carrosserie nettoyée') &&
+              _checked.contains('Rétroviseurs nettoyés'),
+          'rims_glossy': _checked.contains('Jantes nettoyées') &&
+              _checked.contains('Finition des pneus'),
+          'interior_vacuumed': _checked.contains('Tapis aspirés') &&
+              _checked.contains('Sièges nettoyés') &&
+              _checked.contains('Tableau de bord nettoyé'),
+          'windows_clean': _checked.contains('Vitres impeccables'),
+          'client_present':
+              _checked.contains('Toutes les demandes du client réalisées'),
+          'client_signature_obtained': _checked.length == total,
+          'notes': _comments.text.trim(),
+        },
+      );
+
+      // Clôture de la mission : passe par CONTROLE_QUALITE si nécessaire puis TERMINEE.
+      try {
+        await _api.postJson(
+          '/api/v1/technician/missions/$encodedId/status/',
+          body: {
+            'status': 'TERMINEE',
+            'comment': _comments.text.trim(),
+          },
+        );
+      } on ApiException {
+        await _api.postJson(
+          '/api/v1/technician/missions/$encodedId/status/',
+          body: {'status': 'CONTROLE_QUALITE'},
+        );
+        await _api.postJson(
+          '/api/v1/technician/missions/$encodedId/status/',
+          body: {
+            'status': 'TERMINEE',
+            'comment': _comments.text.trim(),
+          },
+        );
+      }
+
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Contrôle qualité enregistré et mission clôturée !'),
+        ),
+      );
+      Navigator.pushNamedAndRemoveUntil(
+        context,
+        AppRoutes.missions,
+        (route) => false,
+      );
+    } on ApiException catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Erreur lors de la clôture : ${error.message}')),
+      );
+    } finally {
+      if (mounted) setState(() => _submitting = false);
+    }
   }
 
   @override
@@ -690,9 +1281,11 @@ class _QualityControlScreenState extends State<QualityControlScreen> {
       child: ListView(
         padding: EdgeInsets.all(wide ? 32 : 20),
         children: [
-          const _ScreenHeading(
-              title: 'Contrôle qualité',
-              subtitle: 'RL-2026-0842 · Vérification finale'),
+          _ScreenHeading(
+            title: 'Contrôle qualité',
+            subtitle:
+                '${widget.missionId ?? 'RL-2026-0842'} · Vérification finale',
+          ),
           const SizedBox(height: 18),
           Center(
             child: ConstrainedBox(
@@ -731,17 +1324,6 @@ class _QualityControlScreenState extends State<QualityControlScreen> {
                       LinearProgressIndicator(
                           value: percent, color: AppColors.aquaAccent),
                     ]),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                const Card(
-                  child: ListTile(
-                    leading: Icon(Icons.info_outline),
-                    title: Text('Contrôle non transmis au serveur'),
-                    subtitle: Text(
-                      'Le serveur ne documente pas les champs de la checklist. '
-                      'La mission ne peut pas être clôturée depuis cet écran.',
-                    ),
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -833,24 +1415,50 @@ class _QualityControlScreenState extends State<QualityControlScreen> {
         ),
       );
 
-  Widget _finalActions(BuildContext context) => Column(children: [
-        ElevatedButton.icon(
-          onPressed: null,
-          icon: const Icon(Icons.task_alt),
-          label: const Text('Clôture indisponible'),
+  Widget _finalActions(BuildContext context) {
+    final total = _groups.values.fold<int>(0, (n, items) => n + items.length);
+    return Column(children: [
+      ElevatedButton.icon(
+        onPressed: _submitting ? null : () => _submitQualityAndClose(total),
+        icon: _submitting
+            ? const SizedBox(
+                width: 18,
+                height: 18,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: Colors.white,
+                ),
+              )
+            : const Icon(Icons.task_alt),
+        label: Text(
+          _submitting
+              ? 'Enregistrement...'
+              : 'Valider le contrôle et clôturer',
         ),
-        const SizedBox(height: 8),
-        OutlinedButton.icon(
-          onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-                content: Text(
-                    'Le signalement sera disponible avec le service connecté.')),
-          ),
-          icon:
-              const Icon(Icons.report_problem_outlined, color: AppColors.error),
-          label: const Text('Signaler un problème'),
-        ),
-      ]);
+      ),
+      const SizedBox(height: 8),
+      OutlinedButton.icon(
+        onPressed: _submitting
+            ? null
+            : () {
+                if (_comments.text.trim().isEmpty) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text(
+                        'Décrivez le problème dans les commentaires avant de valider.',
+                      ),
+                    ),
+                  );
+                } else {
+                  _submitQualityAndClose(total);
+                }
+              },
+        icon:
+            const Icon(Icons.report_problem_outlined, color: AppColors.error),
+        label: const Text('Signaler un problème'),
+      ),
+    ]);
+  }
 }
 
 class PlanningScreen extends StatefulWidget {
@@ -2005,7 +2613,7 @@ class _PhotoCategory extends StatelessWidget {
   final VoidCallback onTakeCamera;
   final VoidCallback onPickGallery;
   final ValueChanged<int> onRemovePhoto;
-  final ValueChanged<Uint8List> onPreviewPhoto;
+  final ValueChanged<_FieldPhoto> onPreviewPhoto;
 
   @override
   Widget build(BuildContext context) {
@@ -2118,7 +2726,7 @@ class _PhotoCategory extends StatelessWidget {
                     Stack(
                       children: [
                         InkWell(
-                          onTap: () => onPreviewPhoto(entry.value.bytes),
+                          onTap: () => onPreviewPhoto(entry.value),
                           borderRadius: BorderRadius.circular(AppRadius.md),
                           child: Container(
                             width: 84,
@@ -2130,16 +2738,34 @@ class _PhotoCategory extends StatelessWidget {
                               border:
                                   Border.all(color: AppColors.outlineSubtle),
                             ),
-                            child: Image.memory(
-                              entry.value.bytes,
-                              fit: BoxFit.cover,
-                              errorBuilder: (context, error, stackTrace) {
-                                return const Icon(
-                                  Icons.broken_image_outlined,
-                                  color: AppColors.aquaInk,
-                                );
-                              },
-                            ),
+                            child: entry.value.bytes != null
+                                ? Image.memory(
+                                    entry.value.bytes!,
+                                    fit: BoxFit.cover,
+                                    errorBuilder: (context, error, stackTrace) {
+                                      return const Icon(
+                                        Icons.broken_image_outlined,
+                                        color: AppColors.aquaInk,
+                                      );
+                                    },
+                                  )
+                                : (entry.value.imageUrl != null &&
+                                        entry.value.imageUrl!.isNotEmpty)
+                                    ? Image.network(
+                                        entry.value.imageUrl!,
+                                        fit: BoxFit.cover,
+                                        errorBuilder:
+                                            (context, error, stackTrace) {
+                                          return const Icon(
+                                            Icons.cloud_done_outlined,
+                                            color: AppColors.aquaInk,
+                                          );
+                                        },
+                                      )
+                                    : const Icon(
+                                        Icons.photo_outlined,
+                                        color: AppColors.aquaInk,
+                                      ),
                           ),
                         ),
                         Positioned(

@@ -81,6 +81,70 @@ class ApiClient {
     return _decodeResponse(response);
   }
 
+  Future<Object?> patchJson(String path, {Object? body}) async {
+    final response = await _send('PATCH', path, body: body);
+    return _decodeResponse(response);
+  }
+
+  Future<Object?> deleteJson(String path) async {
+    final response = await _send('DELETE', path);
+    return _decodeResponse(response);
+  }
+
+  Future<bool> refreshAccessToken() => _refreshSession();
+
+  Future<Object?> postMultipart(
+    String path, {
+    Map<String, String>? fields,
+    required List<http.MultipartFile> files,
+    bool retryAfterRefresh = true,
+  }) async {
+    final token = await _tokenStore.read(_accessTokenKey);
+    if (token == null) {
+      throw const ApiException('La session a expiré. Reconnecte-toi.');
+    }
+
+    final request = http.MultipartRequest('POST', Uri.parse('$_baseUrl$path'))
+      ..headers['Accept'] = 'application/json'
+      ..headers['Authorization'] = 'Bearer $token'
+      ..headers.addAll(_ngrokHeaders);
+    if (fields != null) request.fields.addAll(fields);
+    request.files.addAll(files);
+
+    late final http.Response response;
+    try {
+      response =
+          await http.Response.fromStream(await _httpClient.send(request));
+    } on http.ClientException catch (error) {
+      throw ApiException(
+        'Impossible de joindre le serveur API à $_baseUrl.',
+        cause: error,
+      );
+    }
+
+    if (response.statusCode == 401 && retryAfterRefresh) {
+      final refreshed = await _refreshSession();
+      if (refreshed) {
+        return postMultipart(
+          path,
+          fields: fields,
+          files: files,
+          retryAfterRefresh: false,
+        );
+      }
+      await clearSession();
+      throw const ApiException('La session a expiré. Reconnecte-toi.');
+    }
+
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw ApiException(
+        _responseError(response),
+        statusCode: response.statusCode,
+      );
+    }
+    return _decodeResponse(response);
+  }
+
   Future<void> signOut() async {
     final refresh = await _tokenStore.read(_refreshTokenKey);
     try {

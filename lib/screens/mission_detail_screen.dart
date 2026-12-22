@@ -228,6 +228,7 @@ class MissionDetailScreen extends StatelessWidget {
                         : () => Navigator.pushNamed(
                               context,
                               AppRoutes.missionExecution,
+                              arguments: missionId,
                             ),
                     child: const Row(
                       mainAxisAlignment: MainAxisAlignment.center,

@@ -28,11 +28,13 @@ class AppColors {
   static const Color outlineSubtle = Color(0xFFE2E8F0);
 
   static const Color error = Color(0xFFBA1A1A);
+  static const Color errorLight = Color(0xFFFEE2E2);
   static const Color onError = Color(0xFFFFFFFF);
   static const Color success = Color(0xFF059669);
   static const Color onSuccess = Color(0xFF1C1C1C);
   static const Color successLight = Color(0xFFD1FAE5);
   static const Color warning = Color(0xFFD97706);
+  static const Color warningLight = Color(0xFFFEF3C7);
 }
 
 class AppSpacing {

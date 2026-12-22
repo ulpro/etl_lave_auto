@@ -20,6 +20,7 @@ import 'screens/backend_data_screens.dart'
         DispatchProposalsScreen,
         FinancesScreen,
         PayoutRequestScreen;
+import 'screens/documents_screen.dart';
 import 'screens/profile_screen.dart';
 import 'services/api_client.dart';
 
@@ -63,14 +64,35 @@ class RlAutoTechnicianApp extends StatelessWidget {
           );
         },
         AppRoutes.missionProposal: (_) => DispatchProposalsScreen(),
-        AppRoutes.missionExecution: (_) => const MissionExecutionScreen(),
-        AppRoutes.vehicleInspection: (_) => const VehicleInspectionScreen(),
-        AppRoutes.fieldPhotos: (_) => const FieldPhotosScreen(),
-        AppRoutes.qualityControl: (_) => const QualityControlScreen(),
+        AppRoutes.missionExecution: (context) {
+          final args = ModalRoute.of(context)?.settings.arguments;
+          return MissionExecutionScreen(
+            missionId: args is String && args.isNotEmpty ? args : null,
+          );
+        },
+        AppRoutes.vehicleInspection: (context) {
+          final args = ModalRoute.of(context)?.settings.arguments;
+          return VehicleInspectionScreen(
+            missionId: args is String && args.isNotEmpty ? args : null,
+          );
+        },
+        AppRoutes.fieldPhotos: (context) {
+          final args = ModalRoute.of(context)?.settings.arguments;
+          return FieldPhotosScreen(
+            missionId: args is String && args.isNotEmpty ? args : null,
+          );
+        },
+        AppRoutes.qualityControl: (context) {
+          final args = ModalRoute.of(context)?.settings.arguments;
+          return QualityControlScreen(
+            missionId: args is String && args.isNotEmpty ? args : null,
+          );
+        },
         AppRoutes.planning: (_) => PlanningScreen(),
         AppRoutes.finances: (_) => FinancesScreen(),
         AppRoutes.payoutRequest: (_) => PayoutRequestScreen(),
         AppRoutes.notifications: (_) => NotificationsScreen(),
+        AppRoutes.documents: (_) => DocumentsScreen(),
       },
     );
   }

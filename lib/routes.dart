@@ -16,4 +16,5 @@ class AppRoutes {
   static const String finances = '/finances';
   static const String payoutRequest = '/payout-request';
   static const String notifications = '/notifications';
+  static const String documents = '/documents';
 }
