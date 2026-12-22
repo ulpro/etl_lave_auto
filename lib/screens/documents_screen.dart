@@ -365,6 +365,10 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
             child: const Text('Annuler'),
           ),
           ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              minimumSize: const Size(0, 44),
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+            ),
             onPressed: () => Navigator.pop(dialogContext, true),
             child: const Text('Supprimer'),
           ),
@@ -471,6 +475,13 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                           ),
                         ),
                         ElevatedButton.icon(
+                          style: ElevatedButton.styleFrom(
+                            minimumSize: const Size(0, 44),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 10,
+                            ),
+                          ),
                           onPressed: _uploading ? null : _openAddDocumentSheet,
                           icon: const Icon(
                             Icons.upload_file_rounded,

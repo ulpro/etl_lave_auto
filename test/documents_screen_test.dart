@@ -5,6 +5,7 @@ import 'package:http/testing.dart';
 import 'package:rl_auto_technician/screens/documents_screen.dart';
 import 'package:rl_auto_technician/services/api_client.dart';
 import 'package:rl_auto_technician/services/realtime_service.dart';
+import 'package:rl_auto_technician/theme/app_theme.dart';
 
 void main() {
   testWidgets('affiche une liste de documents sans erreur de layout',
@@ -27,6 +28,7 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
+        theme: AppTheme.lightTheme,
         home: DocumentsScreen(
           apiClient: apiClient,
           realtimeService: RealtimeService(apiClient: apiClient),

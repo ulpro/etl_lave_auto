@@ -362,6 +362,10 @@ class _MissionExecutionScreenState extends State<MissionExecutionScreen> {
                       runSpacing: 8,
                       children: [
                         OutlinedButton.icon(
+                          style: OutlinedButton.styleFrom(
+                            minimumSize: const Size(0, 42),
+                            padding: const EdgeInsets.symmetric(horizontal: 12),
+                          ),
                           onPressed: () => Navigator.pushNamed(
                             context,
                             AppRoutes.vehicleInspection,
@@ -371,6 +375,10 @@ class _MissionExecutionScreenState extends State<MissionExecutionScreen> {
                           label: const Text('Inspection'),
                         ),
                         OutlinedButton.icon(
+                          style: OutlinedButton.styleFrom(
+                            minimumSize: const Size(0, 42),
+                            padding: const EdgeInsets.symmetric(horizontal: 12),
+                          ),
                           onPressed: () => Navigator.pushNamed(
                             context,
                             AppRoutes.fieldPhotos,
@@ -380,6 +388,10 @@ class _MissionExecutionScreenState extends State<MissionExecutionScreen> {
                           label: const Text('Photos terrain'),
                         ),
                         OutlinedButton.icon(
+                          style: OutlinedButton.styleFrom(
+                            minimumSize: const Size(0, 42),
+                            padding: const EdgeInsets.symmetric(horizontal: 12),
+                          ),
                           onPressed: () => Navigator.pushNamed(
                             context,
                             AppRoutes.qualityControl,
