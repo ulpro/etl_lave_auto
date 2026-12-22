@@ -44,14 +44,14 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
   bool _loading = true;
   bool _uploading = false;
   String? _errorMessage;
-  StreamSubscription<RealtimeEvent>? _realtimeSubscription;
+  StreamSubscription<Map<String, dynamic>>? _realtimeSubscription;
 
   @override
   void initState() {
     super.initState();
     _loadDocuments();
     _realtimeSubscription = widget.realtimeService.events.listen((event) {
-      if (event.type == 'notification' && mounted) {
+      if (event['type'] == 'notification' && mounted) {
         _loadDocuments(silent: true);
       }
     });
@@ -160,8 +160,8 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                         final now = DateTime.now();
                         final picked = await showDatePicker(
                           context: context,
-                          initialDate:
-                              selectedExpiry ?? now.add(const Duration(days: 365)),
+                          initialDate: selectedExpiry ??
+                              now.add(const Duration(days: 365)),
                           firstDate: now,
                           lastDate: DateTime(now.year + 15),
                         );
@@ -310,7 +310,8 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
     } on Exception catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Impossible de sélectionner le fichier : $error')),
+        SnackBar(
+            content: Text('Impossible de sélectionner le fichier : $error')),
       );
     } finally {
       if (mounted) setState(() => _uploading = false);
@@ -335,7 +336,8 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Lien document enregistré et en attente de validation.'),
+          content:
+              Text('Lien document enregistré et en attente de validation.'),
         ),
       );
       await _loadDocuments();
@@ -394,7 +396,8 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
     final launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
     if (!launched && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Impossible d’ouvrir le lien du document.')),
+        const SnackBar(
+            content: Text('Impossible d’ouvrir le lien du document.')),
       );
     }
   }
@@ -542,7 +545,8 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                                   Icons.add_rounded,
                                   color: AppColors.aquaAccent,
                                 ),
-                                label: const Text('Déposer mon premier document'),
+                                label:
+                                    const Text('Déposer mon premier document'),
                               ),
                             ],
                           ),
@@ -569,7 +573,8 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
         doc['documentType']?.toString() ??
         'Document';
     final status = (doc['status']?.toString() ?? 'PENDING').toUpperCase();
-    final statusLabel = doc['statusLabel']?.toString() ?? _fallbackStatus(status);
+    final statusLabel =
+        doc['statusLabel']?.toString() ?? _fallbackStatus(status);
     final filename = doc['originalFilename']?.toString() ?? '';
     final filePath = doc['filePath']?.toString() ?? '';
     final uploadedAt = _formatShortDate(doc['uploadedAt']?.toString());
@@ -677,17 +682,27 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
               ),
             ],
             const SizedBox(height: 12),
-            Row(
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              spacing: 8,
+              runSpacing: 4,
               children: [
                 if (filePath.isNotEmpty)
                   OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(0, 40),
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                    ),
                     onPressed: () => _openDocumentUrl(filePath),
                     icon: const Icon(Icons.open_in_new_rounded, size: 16),
                     label: const Text('Ouvrir'),
                   ),
-                const Spacer(),
                 if (status != 'APPROVED' && id.isNotEmpty)
                   TextButton.icon(
+                    style: TextButton.styleFrom(
+                      minimumSize: const Size(0, 40),
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                    ),
                     onPressed: () => _deleteDocument(id),
                     icon: const Icon(
                       Icons.delete_outline_rounded,

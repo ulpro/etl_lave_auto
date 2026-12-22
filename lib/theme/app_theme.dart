@@ -46,6 +46,7 @@ class AppSpacing {
   static const double lg = 24;
   static const double xl = 32;
   static const double section = 40;
+  static const double xxl = 48;
   static const double pageMargin = 24;
 }
 
