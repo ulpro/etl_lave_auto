@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'routes.dart';
@@ -8,6 +10,7 @@ import 'screens/dashboard_screen.dart';
 import 'screens/missions_screen.dart';
 import 'screens/marketplace_screen.dart';
 import 'screens/mission_detail_screen.dart';
+import 'screens/mission_proposal_screen.dart';
 import 'screens/mission_execution_screen.dart'
     show
         MissionExecutionScreen,
@@ -18,12 +21,12 @@ import 'screens/mission_execution_screen.dart'
 import 'screens/backend_data_screens.dart'
     show
         PlanningScreen,
-        DispatchProposalsScreen,
         FinancesScreen,
         PayoutRequestScreen;
 import 'screens/documents_screen.dart';
 import 'screens/profile_screen.dart';
 import 'services/api_client.dart';
+import 'services/realtime_service.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -32,12 +35,49 @@ void main() {
   runApp(const RlAutoTechnicianApp());
 }
 
-class RlAutoTechnicianApp extends StatelessWidget {
+class RlAutoTechnicianApp extends StatefulWidget {
   const RlAutoTechnicianApp({super.key});
+
+  @override
+  State<RlAutoTechnicianApp> createState() => _RlAutoTechnicianAppState();
+}
+
+class _RlAutoTechnicianAppState extends State<RlAutoTechnicianApp> {
+  final _navigatorKey = GlobalKey<NavigatorState>();
+  StreamSubscription<Map<String, dynamic>>? _dispatchSubscription;
+  bool _showingProposal = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _dispatchSubscription = RealtimeService.instance.events.listen((event) {
+      if (event['type'] == 'dispatch_proposal' && !_showingProposal) {
+        final payload = event['payload'];
+        final nav = _navigatorKey.currentState;
+        if (nav == null) return;
+        _showingProposal = true;
+        nav
+            .pushNamed(
+              AppRoutes.missionProposal,
+              arguments: payload is Map
+                  ? Map<String, dynamic>.from(payload)
+                  : null,
+            )
+            .whenComplete(() => _showingProposal = false);
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _dispatchSubscription?.cancel();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
+      navigatorKey: _navigatorKey,
       title: 'ELT LAVE-AUTO',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.lightTheme,
@@ -65,7 +105,13 @@ class RlAutoTechnicianApp extends StatelessWidget {
             ),
           );
         },
-        AppRoutes.missionProposal: (_) => DispatchProposalsScreen(),
+        AppRoutes.missionProposal: (context) {
+          final args = ModalRoute.of(context)?.settings.arguments;
+          return MissionProposalScreen(
+            proposal:
+                args is Map ? Map<String, dynamic>.from(args) : null,
+          );
+        },
         AppRoutes.missionExecution: (context) {
           final args = ModalRoute.of(context)?.settings.arguments;
           return MissionExecutionScreen(
