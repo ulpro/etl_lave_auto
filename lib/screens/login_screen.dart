@@ -284,7 +284,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
                     // Bloc animé valorisant l'espace libre sous la carte
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+                      padding: const EdgeInsets.fromLTRB(18, 0, 18, 14),
                       child: Center(
                         child: ConstrainedBox(
                           constraints: const BoxConstraints(maxWidth: 440),
@@ -935,7 +935,7 @@ class _BrandCarLogoPainter extends CustomPainter {
   bool shouldRepaint(covariant _BrandCarLogoPainter oldDelegate) => false;
 }
 
-/// Carrousel animé discret occupant l'espace libre sous la carte de connexion.
+/// Carte vitrine animée occupant l'espace libre sous la carte de connexion.
 class _AnimatedProHighlights extends StatefulWidget {
   const _AnimatedProHighlights();
 
@@ -944,26 +944,35 @@ class _AnimatedProHighlights extends StatefulWidget {
 }
 
 class _AnimatedProHighlightsState extends State<_AnimatedProHighlights> {
-  static const _items = <(IconData icon, String title, String subtitle)>[
+  static const _items = <(
+    IconData icon,
+    String tag,
+    String title,
+    String subtitle,
+  )>[
     (
       Icons.bolt_rounded,
-      'Dispatch intelligent en direct',
-      'Recevez et acceptez vos missions à proximité en un geste.',
+      'Dispatch en direct',
+      'Missions proposées en temps réel',
+      'Recevez les interventions proches de votre position et acceptez-les en un seul geste.',
     ),
     (
       Icons.photo_camera_outlined,
-      'Suivi photo & qualité certifié',
-      'Inspection avant/après synchronisée instantanément.',
+      'Dossier terrain',
+      'Inspection, photos & contrôle qualité',
+      'Documentez le véhicule avant et après lavage avec synchronisation automatique.',
     ),
     (
       Icons.payments_outlined,
-      'Gains & pourboires en CAD',
-      'Consultez vos revenus nets après chaque intervention.',
+      'Revenus transparents',
+      'Gains & pourboires suivis en CAD',
+      'Consultez vos revenus nets après chaque prestation et demandez vos virements.',
     ),
     (
       Icons.near_me_outlined,
-      'Itinéraire client intégré',
-      'Guidage GPS direct jusqu’au lieu de stationnement.',
+      'Navigation GPS',
+      'Itinéraire client en un clic',
+      'Lancez directement le guidage vers l’adresse exacte et les consignes d’accès.',
     ),
   ];
 
@@ -973,7 +982,12 @@ class _AnimatedProHighlightsState extends State<_AnimatedProHighlights> {
   @override
   void initState() {
     super.initState();
-    _timer = Timer.periodic(const Duration(milliseconds: 3800), (_) {
+    _startTimer();
+  }
+
+  void _startTimer() {
+    _timer?.cancel();
+    _timer = Timer.periodic(const Duration(seconds: 4), (_) {
       if (!mounted) return;
       setState(() => _index = (_index + 1) % _items.length);
     });
@@ -985,8 +999,11 @@ class _AnimatedProHighlightsState extends State<_AnimatedProHighlights> {
     super.dispose();
   }
 
-  void _nextManual() {
-    setState(() => _index = (_index + 1) % _items.length);
+  void _step(int delta) {
+    setState(() {
+      _index = (_index + delta + _items.length) % _items.length;
+    });
+    _startTimer();
   }
 
   @override
@@ -994,101 +1011,217 @@ class _AnimatedProHighlightsState extends State<_AnimatedProHighlights> {
     final textTheme = Theme.of(context).textTheme;
     final current = _items[_index];
 
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        InkWell(
-          onTap: _nextManual,
-          borderRadius: BorderRadius.circular(16),
+    return GestureDetector(
+      onHorizontalDragEnd: (details) {
+        final v = details.primaryVelocity ?? 0;
+        if (v < -120) {
+          _step(1);
+        } else if (v > 120) {
+          _step(-1);
+        }
+      },
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: () => _step(1),
+          borderRadius: BorderRadius.circular(22),
           child: Container(
             width: double.infinity,
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+            padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
             decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.85),
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: const Color(0xFFE2E8F0)),
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [
+                  Colors.white,
+                  const Color(0xFFE0F7F9).withValues(alpha: 0.38),
+                ],
+              ),
+              borderRadius: BorderRadius.circular(22),
+              border: Border.all(
+                color: AppColors.aquaAccent.withValues(alpha: 0.32),
+                width: 1.2,
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: AppColors.primaryNavy.withValues(alpha: 0.06),
+                  blurRadius: 24,
+                  offset: const Offset(0, 10),
+                ),
+              ],
             ),
-            child: AnimatedSwitcher(
-              duration: const Duration(milliseconds: 420),
-              switchInCurve: Curves.easeOutCubic,
-              switchOutCurve: Curves.easeInCubic,
-              transitionBuilder: (child, animation) {
-                final slide = Tween<Offset>(
-                  begin: const Offset(0, 0.18),
-                  end: Offset.zero,
-                ).animate(animation);
-                return FadeTransition(
-                  opacity: animation,
-                  child: SlideTransition(position: slide, child: child),
-                );
-              },
-              child: Row(
-                key: ValueKey<int>(_index),
-                children: [
-                  Container(
-                    width: 38,
-                    height: 38,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFE0F7F9),
-                      borderRadius: BorderRadius.circular(11),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // En-tête : badge animé + compteur
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Flexible(
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFE0F7F9),
+                          borderRadius: BorderRadius.circular(AppRadius.full),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Container(
+                              width: 7,
+                              height: 7,
+                              decoration: const BoxDecoration(
+                                color: AppColors.aquaAccent,
+                                shape: BoxShape.circle,
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            Flexible(
+                              child: Text(
+                                current.$2,
+                                overflow: TextOverflow.ellipsis,
+                                style: textTheme.labelSmall?.copyWith(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.primaryNavy,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
-                    child: Icon(
-                      current.$1,
-                      size: 19,
-                      color: AppColors.aquaInk,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                    const SizedBox(width: 8),
+                    Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Text(
-                          current.$2,
-                          style: textTheme.labelMedium?.copyWith(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.primaryNavy,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          current.$3,
-                          style: textTheme.bodySmall?.copyWith(
+                          '${_index + 1} / ${_items.length}',
+                          style: textTheme.labelSmall?.copyWith(
                             fontSize: 12,
+                            fontWeight: FontWeight.w600,
                             color: AppColors.textSecondary,
                           ),
                         ),
+                        const SizedBox(width: 4),
+                        const Icon(
+                          Icons.chevron_right_rounded,
+                          size: 18,
+                          color: AppColors.aquaInk,
+                        ),
                       ],
                     ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+
+                // Contenu principal animé
+                AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 420),
+                  switchInCurve: Curves.easeOutCubic,
+                  switchOutCurve: Curves.easeInCubic,
+                  transitionBuilder: (child, animation) {
+                    final slide = Tween<Offset>(
+                      begin: const Offset(0.08, 0),
+                      end: Offset.zero,
+                    ).animate(animation);
+                    return FadeTransition(
+                      opacity: animation,
+                      child: SlideTransition(position: slide, child: child),
+                    );
+                  },
+                  child: Row(
+                    key: ValueKey<int>(_index),
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(
+                        width: 54,
+                        height: 54,
+                        decoration: BoxDecoration(
+                          gradient: const LinearGradient(
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                            colors: [
+                              AppColors.primaryNavy,
+                              AppColors.secondaryNavy,
+                            ],
+                          ),
+                          borderRadius: BorderRadius.circular(16),
+                          boxShadow: [
+                            BoxShadow(
+                              color:
+                                  AppColors.primaryNavy.withValues(alpha: 0.18),
+                              blurRadius: 12,
+                              offset: const Offset(0, 5),
+                            ),
+                          ],
+                        ),
+                        child: Icon(
+                          current.$1,
+                          size: 26,
+                          color: AppColors.aquaAccent,
+                        ),
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              current.$3,
+                              style: textTheme.titleMedium?.copyWith(
+                                fontSize: 16,
+                                height: 21 / 16,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.primaryNavy,
+                              ),
+                            ),
+                            const SizedBox(height: 5),
+                            Text(
+                              current.$4,
+                              style: textTheme.bodySmall?.copyWith(
+                                fontSize: 13.5,
+                                height: 19 / 13.5,
+                                color: AppColors.textSecondary,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
-                ],
-              ),
+                ),
+                const SizedBox(height: 16),
+
+                // Indicateurs de progression animés
+                Row(
+                  children: [
+                    for (var i = 0; i < _items.length; i++)
+                      AnimatedContainer(
+                        duration: const Duration(milliseconds: 280),
+                        curve: Curves.easeOut,
+                        margin: const EdgeInsets.only(right: 6),
+                        height: 6,
+                        width: i == _index ? 26 : 8,
+                        decoration: BoxDecoration(
+                          color: i == _index
+                              ? AppColors.primaryNavy
+                              : const Color(0xFFCBD5E1),
+                          borderRadius: BorderRadius.circular(AppRadius.full),
+                        ),
+                      ),
+                  ],
+                ),
+              ],
             ),
           ),
         ),
-        const SizedBox(height: 10),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            for (var i = 0; i < _items.length; i++)
-              AnimatedContainer(
-                duration: const Duration(milliseconds: 260),
-                curve: Curves.easeOut,
-                margin: const EdgeInsets.symmetric(horizontal: 3),
-                height: 5,
-                width: i == _index ? 18 : 5,
-                decoration: BoxDecoration(
-                  color: i == _index
-                      ? AppColors.aquaInk
-                      : const Color(0xFFCBD5E1),
-                  borderRadius: BorderRadius.circular(AppRadius.full),
-                ),
-              ),
-          ],
-        ),
-      ],
+      ),
     );
   }
 }
