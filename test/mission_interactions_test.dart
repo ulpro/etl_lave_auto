@@ -6,7 +6,8 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:rl_auto_technician/services/api_client.dart';
-import 'package:rl_auto_technician/screens/mission_execution_screen.dart';
+import 'package:rl_auto_technician/screens/field_photos/field_photos_screen.dart';
+import 'package:rl_auto_technician/screens/notifications/notifications_screen.dart';
 
 void main() {
   testWidgets('captures a photo and displays it in the selected category',

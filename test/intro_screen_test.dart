@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rl_auto_technician/routes.dart';
-import 'package:rl_auto_technician/screens/intro_screen.dart';
-import 'package:rl_auto_technician/screens/login_screen.dart';
+import 'package:rl_auto_technician/screens/intro/intro_screen.dart';
+import 'package:rl_auto_technician/screens/login/login_screen.dart';
 import 'package:rl_auto_technician/theme/app_theme.dart';
 
 void main() {

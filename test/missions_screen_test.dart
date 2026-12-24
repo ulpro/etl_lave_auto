@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:rl_auto_technician/screens/missions_screen.dart';
+import 'package:rl_auto_technician/screens/missions/missions_screen.dart';
 import 'package:rl_auto_technician/services/api_client.dart';
 
 void main() {

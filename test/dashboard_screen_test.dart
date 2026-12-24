@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:rl_auto_technician/screens/dashboard_screen.dart';
+import 'package:rl_auto_technician/screens/dashboard/dashboard_screen.dart';
 import 'package:rl_auto_technician/services/api_client.dart';
 import 'package:rl_auto_technician/services/realtime_service.dart';
 import 'package:rl_auto_technician/theme/app_theme.dart';

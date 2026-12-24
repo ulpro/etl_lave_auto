@@ -3,7 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:rl_auto_technician/routes.dart';
-import 'package:rl_auto_technician/screens/marketplace_screen.dart';
+import 'package:rl_auto_technician/screens/marketplace/marketplace_screen.dart';
 import 'package:rl_auto_technician/services/api_client.dart';
 
 void main() {

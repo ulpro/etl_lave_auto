@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:rl_auto_technician/screens/login_screen.dart';
+import 'package:rl_auto_technician/screens/login/login_screen.dart';
 
 void main() {
   testWidgets('affiche le formulaire, valide et permet de voir le mot de passe',
