@@ -6,7 +6,8 @@ import 'package:rl_auto_technician/screens/login_screen.dart';
 import 'package:rl_auto_technician/theme/app_theme.dart';
 
 void main() {
-  testWidgets('affiche la page introductive et navigue vers login via Suivant',
+  testWidgets(
+      'affiche la page introductive, gère Précédent/Suivant et navigue vers login',
       (tester) async {
     await tester.pumpWidget(
       MaterialApp(
@@ -22,11 +23,19 @@ void main() {
 
     expect(find.text('Bienvenue chez ELT LAVE-AUTO'), findsOneWidget);
     expect(find.text('Suivant'), findsOneWidget);
+    expect(find.byTooltip('Étape précédente'), findsNothing);
 
     await tester.tap(find.text('Suivant'));
     await tester.pumpAndSettle();
     expect(find.text('Interventions guidées étape par étape'), findsOneWidget);
+    expect(find.byTooltip('Étape précédente'), findsOneWidget);
 
+    await tester.tap(find.byTooltip('Étape précédente'));
+    await tester.pumpAndSettle();
+    expect(find.text('Bienvenue chez ELT LAVE-AUTO'), findsOneWidget);
+
+    await tester.tap(find.text('Suivant'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Suivant'));
     await tester.pumpAndSettle();
     expect(find.text('Commencer'), findsOneWidget);

@@ -2,14 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../constants/assets.dart';
 import '../routes.dart';
 import '../services/api_client.dart';
 import '../services/realtime_service.dart';
 import '../theme/app_theme.dart';
 
-/// Chemin du logo officiel ELT LAVE-AUTO (utilisé aussi par IntroScreen).
-const String kEltLogoAsset = 'assets/images/logo_elt_lave_auto.jpg';
-const String kTechnicianHeroAsset = 'assets/images/technician_hero.jpg';
 const String _kRememberedEmailKey = 'elt_remembered_email';
 
 class LoginScreen extends StatefulWidget {
@@ -293,15 +291,18 @@ class _LoginScreenState extends State<LoginScreen> {
                   ),
                 ],
               ),
-              child: Image.asset(
-                kEltLogoAsset,
-                fit: BoxFit.contain,
-                filterQuality: FilterQuality.high,
-                errorBuilder: (_, __, ___) => const Center(
-                  child: Icon(
-                    Icons.local_car_wash_rounded,
-                    color: AppColors.primaryNavy,
-                    size: 28,
+              child: Hero(
+                tag: kEltLogoHeroTag,
+                child: Image.asset(
+                  kEltLogoAsset,
+                  fit: BoxFit.contain,
+                  filterQuality: FilterQuality.high,
+                  errorBuilder: (_, __, ___) => const Center(
+                    child: Icon(
+                      Icons.local_car_wash_rounded,
+                      color: AppColors.primaryNavy,
+                      size: 28,
+                    ),
                   ),
                 ),
               ),
@@ -1093,3 +1094,4 @@ class _ErrorBanner extends StatelessWidget {
     );
   }
 }
+
