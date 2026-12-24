@@ -73,12 +73,18 @@ class DashboardActivityItem {
     required this.subtitle,
     required this.icon,
     required this.isTip,
+    this.isCompleted = false,
+    this.trailingBadge,
+    this.missionReference,
   });
 
   final String title;
   final String subtitle;
   final IconData icon;
   final bool isTip;
+  final bool isCompleted;
+  final String? trailingBadge;
+  final String? missionReference;
 }
 
 /// Parseur pur et testable isolément pour agréger les réponses des endpoints
@@ -276,13 +282,14 @@ class DashboardPayload {
         'created_at',
         'date',
       ]);
-      final parsed = rawDate == null ? null : DateTime.tryParse(rawDate)?.toLocal();
+      final parsed = _parseFlexibleDate(rawDate);
       if (parsed == null) continue;
       final dayOnly = DateTime(parsed.year, parsed.month, parsed.day);
       final diff = dayOnly.difference(monday).inDays;
       if (diff >= 0 && diff < 7) {
         final net = _toDouble(
-              inv['technicianNet'] ??
+              inv['technicianNetEarnings'] ??
+                  inv['technicianNet'] ??
                   inv['technician_net_earnings'] ??
                   inv['netAmount'] ??
                   inv['amount'],
@@ -330,7 +337,10 @@ class DashboardPayload {
 
     for (final mission in _missionsList) {
       final status = _missionStatus(mission);
-      if (!isCompletedStatus(status) && !isActiveStatus(status)) continue;
+      final completed = isCompletedStatus(status);
+      final active = isActiveStatus(status);
+      if (!completed && !active) continue;
+
       final ref = _directString(mission, const [
             'bookingReference',
             'reference',
@@ -339,23 +349,43 @@ class DashboardPayload {
           ]) ??
           'Mission';
       final service = _extractService(mission);
-      final city = _extractAddress(mission);
-      final subtitleParts = [
+      final shortLocation = _extractShortCity(mission);
+      final rawDate = _directString(mission, const [
+        'completedAt',
+        'completed_at',
+        'scheduledAt',
+        'scheduled_at',
+      ]);
+      final shortDate = _formatShortDayMonth(_parseFlexibleDate(rawDate));
+
+      final subtitleParts = <String>[
         if (service != null) service,
-        if (city != null) city,
+        if (shortLocation != null) shortLocation,
+        if (shortDate != null) shortDate,
       ];
+
+      final netVal = _toDouble(
+        mission['netAmount'] ??
+            mission['technicianNet'] ??
+            mission['technicianAmount'],
+      );
+      final badge = completed
+          ? (netVal != null && netVal > 0 ? '+${formatCad(netVal)}' : 'Terminée')
+          : _humanStatus(status, isUpcoming: false);
+
       items.add(
         DashboardActivityItem(
-          title: isCompletedStatus(status)
-              ? 'Mission $ref terminée'
-              : 'Mission $ref en cours',
+          title: completed ? 'Mission $ref terminée' : 'Mission $ref en cours',
           subtitle: subtitleParts.isEmpty
               ? 'Intervention enregistrée'
               : subtitleParts.join(' · '),
-          icon: isCompletedStatus(status)
+          icon: completed
               ? Icons.check_circle_outline_rounded
               : Icons.timelapse_rounded,
           isTip: false,
+          isCompleted: completed,
+          trailingBadge: badge,
+          missionReference: ref,
         ),
       );
       if (items.length >= 4) break;
@@ -366,16 +396,26 @@ class DashboardPayload {
       if (tip <= 0) continue;
       final ref = _directString(inv, const [
             'bookingReference',
+            'invoiceNumber',
             'reference',
             'number',
           ]) ??
           'Prestation';
+      final clientMap = inv['client'];
+      final clientName = clientMap is Map
+          ? _directString(
+              Map<String, dynamic>.from(clientMap),
+              const ['name', 'fullName'],
+            )
+          : null;
       items.add(
         DashboardActivityItem(
-          title: 'Pourboire reçu de ${formatCad(tip)}',
-          subtitle: 'Référence : $ref',
+          title: 'Pourboire reçu',
+          subtitle: clientName != null ? '$clientName · $ref' : 'Réf. $ref',
           icon: Icons.volunteer_activism_outlined,
           isTip: true,
+          isCompleted: true,
+          trailingBadge: '+${formatCad(tip)}',
         ),
       );
       if (items.length >= 5) break;
@@ -478,6 +518,93 @@ class DashboardPayload {
       if (parts.isNotEmpty) return parts.join(', ');
     }
     return null;
+  }
+
+  static String? _extractShortCity(Map<String, dynamic> mission) {
+    final addr = mission['address'];
+    if (addr is Map) {
+      final map = Map<String, dynamic>.from(addr);
+      final neighborhood = _directString(map, const ['neighborhood']);
+      if (neighborhood != null) return neighborhood;
+      final city = _directString(map, const ['city']);
+      if (city != null) {
+        // Garde uniquement le premier segment court (ex. "Plateau-Mont-Royal")
+        return city.split(',').first.trim();
+      }
+    }
+    final full = _extractAddress(mission);
+    if (full == null) return null;
+    final segments = full.split(',');
+    return segments.length > 1 ? segments[1].trim() : segments.first.trim();
+  }
+
+  static DateTime? _parseFlexibleDate(String? raw) {
+    if (raw == null || raw.trim().isEmpty) return null;
+    final iso = DateTime.tryParse(raw.trim());
+    if (iso != null) return iso.toLocal();
+
+    // Format Django factures : "23 Dec 2026 • 02:03"
+    final match = RegExp(
+      r'^(\d{1,2})\s+([A-Za-zÀ-ÿ]+)\s+(\d{4})',
+    ).firstMatch(raw.trim());
+    if (match != null) {
+      final day = int.tryParse(match.group(1)!);
+      final monRaw = match.group(2)!.toLowerCase();
+      final year = int.tryParse(match.group(3)!);
+      const months = <String, int>{
+        'jan': 1,
+        'fev': 2,
+        'fév': 2,
+        'feb': 2,
+        'mar': 3,
+        'avr': 4,
+        'apr': 4,
+        'mai': 5,
+        'may': 5,
+        'jun': 6,
+        'juin': 6,
+        'jul': 7,
+        'juil': 7,
+        'aug': 8,
+        'aou': 8,
+        'aoû': 8,
+        'sep': 9,
+        'oct': 10,
+        'nov': 11,
+        'dec': 12,
+        'déc': 12,
+      };
+      int? month;
+      for (final entry in months.entries) {
+        if (monRaw.startsWith(entry.key)) {
+          month = entry.value;
+          break;
+        }
+      }
+      if (day != null && month != null && year != null) {
+        return DateTime(year, month, day);
+      }
+    }
+    return null;
+  }
+
+  static String? _formatShortDayMonth(DateTime? dt) {
+    if (dt == null) return null;
+    const labels = [
+      'janv.',
+      'févr.',
+      'mars',
+      'avr.',
+      'mai',
+      'juin',
+      'juill.',
+      'août',
+      'sept.',
+      'oct.',
+      'nov.',
+      'déc.',
+    ];
+    return '${dt.day} ${labels[dt.month - 1]}';
   }
 
   static String? _extractService(Map<String, dynamic> mission) {
