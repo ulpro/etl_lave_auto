@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -11,6 +9,7 @@ import '../theme/app_theme.dart';
 
 /// Chemin du logo officiel ELT LAVE-AUTO (utilisé aussi par IntroScreen).
 const String kEltLogoAsset = 'assets/images/logo_elt_lave_auto.jpg';
+const String kTechnicianHeroAsset = 'assets/images/technician_hero.jpg';
 const String _kRememberedEmailKey = 'elt_remembered_email';
 
 class LoginScreen extends StatefulWidget {
@@ -136,152 +135,131 @@ class _LoginScreenState extends State<LoginScreen> {
       value: AppTheme.darkSystemUiOverlayStyle,
       child: Scaffold(
         backgroundColor: AppColors.surfaceBg,
-        body: LayoutBuilder(
-          builder: (context, constraints) {
-            final minHeight = constraints.maxHeight.isFinite
-                ? constraints.maxHeight
-                : 0.0;
-            return SingleChildScrollView(
-              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-              child: ConstrainedBox(
-                constraints: BoxConstraints(minHeight: minHeight),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
+        body: SingleChildScrollView(
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // Bandeau supérieur bleu marine avec le vrai logo ELT LAVE-AUTO
+              ClipRect(
+                child: Stack(
                   children: [
-                    // Partie haute : bandeau marine + carte superposée via Stack (zéro vide fantôme)
-                    Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        ClipRect(
-                          child: Stack(
-                            children: [
-                              Container(
-                                width: double.infinity,
-                                padding: EdgeInsets.fromLTRB(
-                                  20,
-                                  topPadding + 24,
-                                  20,
-                                  22,
-                                ),
-                                decoration: const BoxDecoration(
-                                  gradient: LinearGradient(
-                                    begin: Alignment.topCenter,
-                                    end: Alignment.bottomCenter,
-                                    colors: [
-                                      AppColors.primaryNavy,
-                                      AppColors.secondaryNavy,
-                                    ],
-                                  ),
-                                ),
-                                child: Center(
-                                  child: ConstrainedBox(
-                                    constraints:
-                                        const BoxConstraints(maxWidth: 440),
-                                    child: _buildHeroHeader(context),
-                                  ),
-                                ),
-                              ),
-                              Positioned(
-                                top: -40,
-                                right: -40,
-                                child: IgnorePointer(
-                                  child: Container(
-                                    width: 200,
-                                    height: 200,
-                                    decoration: BoxDecoration(
-                                      shape: BoxShape.circle,
-                                      gradient: RadialGradient(
-                                        colors: [
-                                          AppColors.aquaAccent
-                                              .withValues(alpha: 0.12),
-                                          AppColors.aquaAccent
-                                              .withValues(alpha: 0.0),
-                                        ],
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        // Chevauchement propre en Stack sans Transform.translate
-                        Stack(
-                          children: [
-                            const Positioned(
-                              top: 0,
-                              left: 0,
-                              right: 0,
-                              height: 28,
-                              child: ColoredBox(color: AppColors.secondaryNavy),
-                            ),
-                            Padding(
-                              padding:
-                                  const EdgeInsets.symmetric(horizontal: 18),
-                              child: Center(
-                                child: ConstrainedBox(
-                                  constraints:
-                                      const BoxConstraints(maxWidth: 440),
-                                  child: _buildFormCard(context),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 22),
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 18),
-                          child: Center(
-                            child: ConstrainedBox(
-                              constraints: const BoxConstraints(maxWidth: 440),
-                              child: const _AnimatedProHighlights(),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-
-                    // Pied de page discret
-                    Padding(
+                    Container(
+                      width: double.infinity,
                       padding: EdgeInsets.fromLTRB(
                         20,
+                        topPadding + 24,
                         20,
-                        20,
-                        (bottomPadding > 0 ? bottomPadding : 16) + 8,
+                        22,
                       ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          const Icon(
-                            Icons.lock_outline_rounded,
-                            size: 15,
-                            color: AppColors.aquaInk,
-                          ),
-                          const SizedBox(width: 6),
-                          Flexible(
-                            child: Text(
-                              'Votre espace professionnel ELT Lave-Auto',
-                              textAlign: TextAlign.center,
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .bodySmall
-                                  ?.copyWith(
-                                    fontSize: 12.5,
-                                    color: AppColors.textSecondary,
-                                    fontWeight: FontWeight.w500,
-                                  ),
+                      decoration: const BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [
+                            AppColors.primaryNavy,
+                            AppColors.secondaryNavy,
+                          ],
+                        ),
+                      ),
+                      child: Center(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 440),
+                          child: _buildHeroHeader(context),
+                        ),
+                      ),
+                    ),
+                    Positioned(
+                      top: -40,
+                      right: -40,
+                      child: IgnorePointer(
+                        child: Container(
+                          width: 200,
+                          height: 200,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            gradient: RadialGradient(
+                              colors: [
+                                AppColors.aquaAccent.withValues(alpha: 0.14),
+                                AppColors.aquaAccent.withValues(alpha: 0.0),
+                              ],
                             ),
                           ),
-                        ],
+                        ),
                       ),
                     ),
                   ],
                 ),
               ),
-            );
-          },
+
+              // Carte formulaire superposée proprement en Stack (zéro vide fantôme)
+              Stack(
+                children: [
+                  const Positioned(
+                    top: 0,
+                    left: 0,
+                    right: 0,
+                    height: 28,
+                    child: ColoredBox(color: AppColors.secondaryNavy),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 18),
+                    child: Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 440),
+                        child: _buildFormCard(context),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+
+              const SizedBox(height: 18),
+
+              // Visuel explicatif : technicien en intervention + parcours en 3 étapes
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 18),
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 440),
+                    child: const _TechnicianExplainerCard(),
+                  ),
+                ),
+              ),
+
+              // Pied de page discret
+              Padding(
+                padding: EdgeInsets.fromLTRB(
+                  20,
+                  18,
+                  20,
+                  (bottomPadding > 0 ? bottomPadding : 16) + 8,
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const Icon(
+                      Icons.lock_outline_rounded,
+                      size: 15,
+                      color: AppColors.aquaInk,
+                    ),
+                    const SizedBox(width: 6),
+                    Flexible(
+                      child: Text(
+                        'Votre espace professionnel ELT Lave-Auto',
+                        textAlign: TextAlign.center,
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                              fontSize: 12.5,
+                              color: AppColors.textSecondary,
+                              fontWeight: FontWeight.w500,
+                            ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -292,32 +270,39 @@ class _LoginScreenState extends State<LoginScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // Identité marque : emblème + nom + badge Technicien
+        // Vrai logo officiel ELT LAVE-AUTO (format 3:2 lisible) + identité
         Row(
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
             Container(
-              width: 56,
-              height: 56,
+              width: 84,
+              height: 58,
+              padding: const EdgeInsets.all(5),
               decoration: BoxDecoration(
-                color: AppColors.secondaryNavy,
-                borderRadius: BorderRadius.circular(AppRadius.lg),
+                color: AppColors.surfaceCard,
+                borderRadius: BorderRadius.circular(AppRadius.md),
                 border: Border.all(
-                  color: AppColors.aquaAccent.withValues(alpha: 0.45),
-                  width: 1.2,
+                  color: AppColors.aquaAccent.withValues(alpha: 0.65),
+                  width: 1.5,
                 ),
                 boxShadow: [
                   BoxShadow(
-                    color: AppColors.aquaAccent.withValues(alpha: 0.14),
+                    color: AppColors.aquaAccent.withValues(alpha: 0.18),
                     blurRadius: 16,
                     offset: const Offset(0, 4),
                   ),
                 ],
               ),
-              child: const Center(
-                child: CustomPaint(
-                  size: Size(32, 32),
-                  painter: _BrandCarLogoPainter(),
+              child: Image.asset(
+                kEltLogoAsset,
+                fit: BoxFit.contain,
+                filterQuality: FilterQuality.high,
+                errorBuilder: (_, __, ___) => const Center(
+                  child: Icon(
+                    Icons.local_car_wash_rounded,
+                    color: AppColors.primaryNavy,
+                    size: 28,
+                  ),
                 ),
               ),
             ),
@@ -335,7 +320,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         'ELT LAVE-AUTO',
                         style: textTheme.titleMedium?.copyWith(
                           color: AppColors.onPrimaryNavy,
-                          fontSize: 19,
+                          fontSize: 18.5,
                           fontWeight: FontWeight.w800,
                           letterSpacing: -0.2,
                         ),
@@ -365,7 +350,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     'Esthétique automobile mobile · Canada',
                     style: textTheme.bodySmall?.copyWith(
                       fontSize: 12.5,
-                      color: AppColors.onPrimaryNavy.withValues(alpha: 0.72),
+                      color: AppColors.onPrimaryNavy.withValues(alpha: 0.75),
                     ),
                   ),
                 ],
@@ -373,15 +358,14 @@ class _LoginScreenState extends State<LoginScreen> {
             ),
           ],
         ),
-        const SizedBox(height: 22),
+        const SizedBox(height: 20),
 
-        // Titre & sous-titre
         Text(
           'Bienvenue chez ELT LAVE-AUTO',
           style: textTheme.headlineLarge?.copyWith(
             color: AppColors.onPrimaryNavy,
-            fontSize: 25,
-            height: 31 / 25,
+            fontSize: 24,
+            height: 30 / 24,
             letterSpacing: -0.5,
             fontWeight: FontWeight.w800,
           ),
@@ -391,7 +375,7 @@ class _LoginScreenState extends State<LoginScreen> {
           'Connectez-vous à votre espace technicien.',
           style: textTheme.bodyMedium?.copyWith(
             fontSize: 14.5,
-            color: AppColors.onPrimaryNavy.withValues(alpha: 0.75),
+            color: AppColors.onPrimaryNavy.withValues(alpha: 0.78),
           ),
         ),
       ],
@@ -414,7 +398,7 @@ class _LoginScreenState extends State<LoginScreen> {
         ],
       ),
       child: Container(
-        padding: const EdgeInsets.fromLTRB(22, 24, 22, 24),
+        padding: const EdgeInsets.fromLTRB(22, 22, 22, 22),
         decoration: BoxDecoration(
           color: AppColors.surfaceCard,
           borderRadius: BorderRadius.circular(22),
@@ -450,7 +434,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     icon: Icons.mail_outline_rounded,
                   ),
                 ),
-                const SizedBox(height: 18),
+                const SizedBox(height: 16),
                 const _FieldLabel('Mot de passe'),
                 const SizedBox(height: 8),
                 TextFormField(
@@ -483,7 +467,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     ),
                   ),
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 14),
                 LayoutBuilder(
                   builder: (context, rowBox) {
                     final rememberControl = InkWell(
@@ -577,7 +561,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   const SizedBox(height: 14),
                   _ErrorBanner(message: _errorMessage!),
                 ],
-                const SizedBox(height: 20),
+                const SizedBox(height: 18),
                 DecoratedBox(
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(AppRadius.md),
@@ -680,6 +664,307 @@ class _LoginScreenState extends State<LoginScreen> {
         borderRadius: BorderRadius.circular(AppRadius.md),
         borderSide: const BorderSide(color: AppColors.outlineSubtle),
       ),
+    );
+  }
+}
+
+/// Carte visuelle explicative : photo d'un technicien ELT Lave-Auto en action
+/// + bandeau récapitulatif des 3 étapes d'une intervention.
+class _TechnicianExplainerCard extends StatelessWidget {
+  const _TechnicianExplainerCard();
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    return Container(
+      decoration: BoxDecoration(
+        color: AppColors.surfaceCard,
+        borderRadius: BorderRadius.circular(AppRadius.xl),
+        border: Border.all(color: AppColors.outlineSubtle),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.primaryNavy.withValues(alpha: 0.06),
+            blurRadius: 24,
+            offset: const Offset(0, 10),
+          ),
+        ],
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // Visuel photo 16:9 avec dégradé marine et légende explicative
+          SizedBox(
+            height: 176,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                Image.asset(
+                  kTechnicianHeroAsset,
+                  fit: BoxFit.cover,
+                  alignment: Alignment.topCenter,
+                  errorBuilder: (_, __, ___) => Container(
+                    color: AppColors.primaryNavy,
+                    child: const Center(
+                      child: Icon(
+                        Icons.local_car_wash_rounded,
+                        size: 48,
+                        color: AppColors.aquaAccent,
+                      ),
+                    ),
+                  ),
+                ),
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      stops: const [0.15, 0.55, 1.0],
+                      colors: [
+                        AppColors.primaryNavy.withValues(alpha: 0.12),
+                        AppColors.primaryNavy.withValues(alpha: 0.40),
+                        AppColors.primaryNavy.withValues(alpha: 0.92),
+                      ],
+                    ),
+                  ),
+                ),
+                Positioned(
+                  top: 12,
+                  left: 12,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColors.primaryNavy.withValues(alpha: 0.78),
+                      borderRadius: BorderRadius.circular(AppRadius.full),
+                      border: Border.all(
+                        color: AppColors.aquaAccent.withValues(alpha: 0.5),
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          width: 6,
+                          height: 6,
+                          decoration: const BoxDecoration(
+                            color: AppColors.aquaAccent,
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          'Opérations mobiles · Québec',
+                          style: textTheme.labelSmall?.copyWith(
+                            color: AppColors.onPrimaryNavy,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                Positioned(
+                  left: 16,
+                  right: 16,
+                  bottom: 14,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        'Comment fonctionne votre journée ?',
+                        style: textTheme.titleMedium?.copyWith(
+                          color: AppColors.onPrimaryNavy,
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        'Pilotez chaque intervention de A à Z depuis votre mobile.',
+                        style: textTheme.bodySmall?.copyWith(
+                          color:
+                              AppColors.onPrimaryNavy.withValues(alpha: 0.84),
+                          fontSize: 12.5,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+
+          // Bandeau explicatif des 3 étapes terrain
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+            child: LayoutBuilder(
+              builder: (context, box) {
+                const steps = [
+                  (
+                    Icons.bolt_rounded,
+                    '1. Mission',
+                    'Offre reçue en direct',
+                  ),
+                  (
+                    Icons.photo_camera_outlined,
+                    '2. Terrain',
+                    'Photos & checklist',
+                  ),
+                  (
+                    Icons.payments_outlined,
+                    '3. Paiement',
+                    'Gains nets en CAD',
+                  ),
+                ];
+
+                if (box.maxWidth < 280) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (var i = 0; i < steps.length; i++) ...[
+                        _WorkflowStepRow(
+                          icon: steps[i].$1,
+                          title: steps[i].$2,
+                          subtitle: steps[i].$3,
+                        ),
+                        if (i < steps.length - 1) const SizedBox(height: 10),
+                      ],
+                    ],
+                  );
+                }
+
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    for (var i = 0; i < steps.length; i++)
+                      Expanded(
+                        child: Padding(
+                          padding: EdgeInsets.symmetric(
+                            horizontal: i == 1 ? 6 : 2,
+                          ),
+                          child: _WorkflowStepColumn(
+                            icon: steps[i].$1,
+                            title: steps[i].$2,
+                            subtitle: steps[i].$3,
+                          ),
+                        ),
+                      ),
+                  ],
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _WorkflowStepColumn extends StatelessWidget {
+  const _WorkflowStepColumn({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 36,
+          height: 36,
+          decoration: BoxDecoration(
+            color: AppColors.aquaLight,
+            borderRadius: BorderRadius.circular(AppRadius.md),
+          ),
+          child: Icon(icon, size: 18, color: AppColors.aquaInk),
+        ),
+        const SizedBox(height: 7),
+        Text(
+          title,
+          textAlign: TextAlign.center,
+          style: textTheme.labelMedium?.copyWith(
+            fontSize: 12.5,
+            fontWeight: FontWeight.w700,
+            color: AppColors.primaryNavy,
+          ),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          subtitle,
+          textAlign: TextAlign.center,
+          style: textTheme.bodySmall?.copyWith(
+            fontSize: 11.5,
+            height: 1.25,
+            color: AppColors.textSecondary,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _WorkflowStepRow extends StatelessWidget {
+  const _WorkflowStepRow({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    return Row(
+      children: [
+        Container(
+          width: 34,
+          height: 34,
+          decoration: BoxDecoration(
+            color: AppColors.aquaLight,
+            borderRadius: BorderRadius.circular(AppRadius.sm),
+          ),
+          child: Icon(icon, size: 18, color: AppColors.aquaInk),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                style: textTheme.labelMedium?.copyWith(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.primaryNavy,
+                ),
+              ),
+              Text(
+                subtitle,
+                style: textTheme.bodySmall?.copyWith(
+                  fontSize: 11.5,
+                  color: AppColors.textSecondary,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }
@@ -805,226 +1090,6 @@ class _ErrorBanner extends StatelessWidget {
           ],
         ),
       ),
-    );
-  }
-}
-
-/// Emblème automobile minimaliste bicolore (blanc + aqua).
-class _BrandCarLogoPainter extends CustomPainter {
-  const _BrandCarLogoPainter();
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final scale = size.width / 36;
-    canvas.save();
-    canvas.scale(scale);
-
-    final whiteStroke = Paint()
-      ..color = AppColors.onPrimaryNavy
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.2
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round;
-
-    final aquaStroke = Paint()
-      ..color = AppColors.aquaAccent
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.2
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round;
-
-    final wheelPaint = Paint()
-      ..color = AppColors.aquaAccent
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.0;
-
-    final body = Path()
-      ..moveTo(6, 20.5)
-      ..cubicTo(6, 16.5, 9.5, 12.2, 18, 12.2)
-      ..cubicTo(26.5, 12.2, 30, 16.5, 30, 20.5)
-      ..cubicTo(30, 21.6, 29.2, 22.5, 28, 22.5)
-      ..lineTo(8, 22.5)
-      ..cubicTo(6.8, 22.5, 6, 21.6, 6, 20.5)
-      ..close();
-    canvas.drawPath(body, whiteStroke);
-
-    final roof = Path()
-      ..moveTo(10.5, 16.2)
-      ..lineTo(13.2, 10.6)
-      ..cubicTo(13.7, 9.5, 14.8, 8.8, 16, 8.8)
-      ..lineTo(20, 8.8)
-      ..cubicTo(21.2, 8.8, 22.3, 9.5, 22.8, 10.6)
-      ..lineTo(25.5, 16.2);
-    canvas.drawPath(roof, aquaStroke);
-
-    canvas.drawCircle(const Offset(11.5, 22.5), 2.2, wheelPaint);
-    canvas.drawCircle(const Offset(24.5, 22.5), 2.2, wheelPaint);
-    canvas.drawLine(
-      const Offset(14.5, 27.2),
-      const Offset(21.5, 27.2),
-      aquaStroke,
-    );
-
-    canvas.restore();
-  }
-
-  @override
-  bool shouldRepaint(covariant _BrandCarLogoPainter oldDelegate) => false;
-}
-
-/// Carrousel épuré (Option A) : auto-rotation douce + indicateurs, sans interaction parasite.
-class _AnimatedProHighlights extends StatefulWidget {
-  const _AnimatedProHighlights();
-
-  @override
-  State<_AnimatedProHighlights> createState() => _AnimatedProHighlightsState();
-}
-
-class _AnimatedProHighlightsState extends State<_AnimatedProHighlights> {
-  static const _items = <(IconData icon, String title, String subtitle)>[
-    (
-      Icons.bolt_rounded,
-      'Missions proposées en temps réel',
-      'Recevez les interventions proches de votre secteur en direct.',
-    ),
-    (
-      Icons.photo_camera_outlined,
-      'Inspection, photos & contrôle qualité',
-      'Documentez chaque véhicule avant et après lavage.',
-    ),
-    (
-      Icons.payments_outlined,
-      'Gains & pourboires suivis en CAD',
-      'Consultez vos revenus nets après chaque prestation.',
-    ),
-    (
-      Icons.near_me_outlined,
-      'Itinéraire client intégré',
-      'Lancez directement le guidage vers le lieu d’intervention.',
-    ),
-  ];
-
-  int _index = 0;
-  Timer? _timer;
-
-  @override
-  void initState() {
-    super.initState();
-    _timer = Timer.periodic(const Duration(milliseconds: 4200), (_) {
-      if (!mounted) return;
-      setState(() => _index = (_index + 1) % _items.length);
-    });
-  }
-
-  @override
-  void dispose() {
-    _timer?.cancel();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-    final current = _items[_index];
-
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(18),
-          decoration: BoxDecoration(
-            color: AppColors.surfaceCard,
-            borderRadius: BorderRadius.circular(AppRadius.xl),
-            border: Border.all(color: AppColors.outlineSubtle),
-            boxShadow: [
-              BoxShadow(
-                color: AppColors.primaryNavy.withValues(alpha: 0.04),
-                blurRadius: 20,
-                offset: const Offset(0, 8),
-              ),
-            ],
-          ),
-          child: AnimatedSwitcher(
-            duration: const Duration(milliseconds: 420),
-            switchInCurve: Curves.easeOutCubic,
-            switchOutCurve: Curves.easeInCubic,
-            transitionBuilder: (child, animation) {
-              final slide = Tween<Offset>(
-                begin: const Offset(0, 0.12),
-                end: Offset.zero,
-              ).animate(animation);
-              return FadeTransition(
-                opacity: animation,
-                child: SlideTransition(position: slide, child: child),
-              );
-            },
-            child: Row(
-              key: ValueKey<int>(_index),
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                Container(
-                  width: 48,
-                  height: 48,
-                  decoration: BoxDecoration(
-                    color: AppColors.aquaLight,
-                    borderRadius: BorderRadius.circular(AppRadius.md),
-                  ),
-                  child: Icon(
-                    current.$1,
-                    size: 24,
-                    color: AppColors.aquaInk,
-                  ),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        current.$2,
-                        style: textTheme.titleMedium?.copyWith(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.primaryNavy,
-                        ),
-                      ),
-                      const SizedBox(height: 3),
-                      Text(
-                        current.$3,
-                        style: textTheme.bodySmall?.copyWith(
-                          fontSize: 13,
-                          color: AppColors.textSecondary,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(height: 12),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            for (var i = 0; i < _items.length; i++)
-              AnimatedContainer(
-                duration: const Duration(milliseconds: 260),
-                curve: Curves.easeOut,
-                margin: const EdgeInsets.symmetric(horizontal: 3),
-                height: 6,
-                width: i == _index ? 22 : 6,
-                decoration: BoxDecoration(
-                  color:
-                      i == _index ? AppColors.primaryNavy : AppColors.outline,
-                  borderRadius: BorderRadius.circular(AppRadius.full),
-                ),
-              ),
-          ],
-        ),
-      ],
     );
   }
 }
