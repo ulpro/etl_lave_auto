@@ -655,16 +655,19 @@ class DashboardPayload {
 
   static List<Map<String, dynamic>> _extractMissionList(Object? raw) {
     Object? candidate = raw;
-    if (candidate is Map) {
+    final envelope = raw;
+    if (envelope is Map) {
       for (final key in const ['missions', 'results', 'items', 'data']) {
-        if (candidate[key] is List) {
-          candidate = candidate[key];
+        final list = envelope[key];
+        if (list is List) {
+          candidate = list;
           break;
         }
       }
     }
-    if (candidate is List) {
-      return candidate
+    final resolved = candidate;
+    if (resolved is List) {
+      return resolved
           .whereType<Map>()
           .map((m) => Map<String, dynamic>.from(m))
           .toList();
