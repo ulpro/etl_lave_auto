@@ -28,18 +28,83 @@ class _PlanningContent extends StatefulWidget {
 
 class _PlanningContentState extends State<_PlanningContent> {
   int _selectedDay = 1;
+  int _weekOffset = 0;
   Object? _missions;
   bool _isLoading = true;
 
-  static const _days = [
-    ('Lun', '7'),
-    ('Mar', '8'),
-    ('Mer', '9'),
-    ('Jeu', '10'),
-    ('Ven', '11'),
-    ('Sam', '12'),
-    ('Dim', '13'),
+  static const _dayShortNames = [
+    'Lun',
+    'Mar',
+    'Mer',
+    'Jeu',
+    'Ven',
+    'Sam',
+    'Dim',
   ];
+
+  static const _dayFullNames = [
+    'Lundi',
+    'Mardi',
+    'Mercredi',
+    'Jeudi',
+    'Vendredi',
+    'Samedi',
+    'Dimanche',
+  ];
+
+  static const _monthShort = [
+    'janv.',
+    'févr.',
+    'mars',
+    'avr.',
+    'mai',
+    'juin',
+    'juill.',
+    'août',
+    'sept.',
+    'oct.',
+    'nov.',
+    'déc.',
+  ];
+
+  static const _monthFull = [
+    'janvier',
+    'février',
+    'mars',
+    'avril',
+    'mai',
+    'juin',
+    'juillet',
+    'août',
+    'septembre',
+    'octobre',
+    'novembre',
+    'décembre',
+  ];
+
+  DateTime get _weekMonday {
+    final now = DateTime.now();
+    final currentMonday =
+        DateTime(now.year, now.month, now.day).subtract(Duration(days: now.weekday - 1));
+    return currentMonday.add(Duration(days: _weekOffset * 7));
+  }
+
+  List<(String, String)> get _days {
+    final mon = _weekMonday;
+    return List.generate(7, (i) {
+      final d = mon.add(Duration(days: i));
+      return (_dayShortNames[i], '${d.day}');
+    });
+  }
+
+  String _weekRangeLabel() {
+    final start = _weekMonday;
+    final end = start.add(const Duration(days: 6));
+    if (start.month == end.month) {
+      return '${start.day} – ${end.day} ${_monthShort[end.month - 1]} ${end.year}';
+    }
+    return '${start.day} ${_monthShort[start.month - 1]} – ${end.day} ${_monthShort[end.month - 1]} ${end.year}';
+  }
 
   @override
   void initState() {
@@ -153,16 +218,16 @@ class _PlanningContentState extends State<_PlanningContent> {
               children: [
                 IconButton(
                   tooltip: 'Semaine précédente',
-                  onPressed: () {},
+                  onPressed: () => setState(() => _weekOffset--),
                   icon: const Icon(Icons.chevron_left_rounded),
                 ),
                 Text(
-                  '7 – 13 déc. 2026',
+                  _weekRangeLabel(),
                   style: Theme.of(context).textTheme.labelLarge,
                 ),
                 IconButton(
                   tooltip: 'Semaine suivante',
-                  onPressed: () {},
+                  onPressed: () => setState(() => _weekOffset++),
                   icon: const Icon(Icons.chevron_right_rounded),
                 ),
               ],
@@ -250,16 +315,8 @@ class _PlanningContentState extends State<_PlanningContent> {
   }
 
   String _selectedDayLabel() {
-    const labels = [
-      'Lundi 7 décembre 2026',
-      'Mardi 8 décembre 2026',
-      'Mercredi 9 décembre 2026',
-      'Jeudi 10 décembre 2026',
-      'Vendredi 11 décembre 2026',
-      'Samedi 12 décembre 2026',
-      'Dimanche 13 décembre 2026',
-    ];
-    return labels[_selectedDay];
+    final d = _weekMonday.add(Duration(days: _selectedDay));
+    return '${_dayFullNames[_selectedDay]} ${d.day} ${_monthFull[d.month - 1]} ${d.year}';
   }
 
   Widget _availabilityCard(BuildContext context) {

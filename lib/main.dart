@@ -11,18 +11,16 @@ import 'screens/missions_screen.dart';
 import 'screens/marketplace_screen.dart';
 import 'screens/mission_detail_screen.dart';
 import 'screens/mission_proposal_screen.dart';
-import 'screens/mission_execution_screen.dart'
-    show
-        MissionExecutionScreen,
-        VehicleInspectionScreen,
-        FieldPhotosScreen,
-        QualityControlScreen,
-        NotificationsScreen;
+import 'screens/missions/mission_execution_view.dart';
+import 'screens/missions/vehicle_inspection_screen.dart';
+import 'screens/missions/field_photos_screen.dart';
+import 'screens/missions/quality_control_screen.dart';
+import 'screens/notifications/notifications_screen.dart';
+import 'screens/finances/payout_request_screen.dart';
 import 'screens/backend_data_screens.dart'
     show
         PlanningScreen,
-        FinancesScreen,
-        PayoutRequestScreen;
+        FinancesScreen;
 import 'screens/documents_screen.dart';
 import 'screens/profile_screen.dart';
 import 'services/api_client.dart';
